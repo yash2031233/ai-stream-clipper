@@ -36,5 +36,7 @@ def download_vod(vod_url: str, out_dir: Path) -> Path:
         ydl.download([vod_url])
     path = out_dir / "source.mp4"
     if not path.exists():  # fall back to whatever extension we got
-        path = next(out_dir.glob("source.*"))
+        path = next(out_dir.glob("source.*"), None)
+    if path is None:
+        raise RuntimeError(f"download failed for {vod_url} - is the URL right and the VOD public?")
     return path

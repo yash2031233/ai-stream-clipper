@@ -109,6 +109,36 @@
   .chart-tip { position: absolute; pointer-events: none; background: var(--panel2); border: 1px solid var(--line);
                border-radius: 8px; padding: 6px 9px; font-size: 12.5px; display: none; white-space: nowrap; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  /* ---------- phone layout ---------- */
+  @media (max-width: 760px) {
+    header { height: auto; flex-wrap: wrap; padding: 10px 12px; gap: 8px; }
+    .logo { font-size: 16px; }
+    .mini-log, header .switch, #autoMin, .autoLbl, #stopBtn:disabled { display: none; }
+    header .btn { padding: 7px 10px; font-size: 13px; }
+    #runBtn { flex: 1; }
+    main { grid-template-columns: 1fr; }
+    nav { position: sticky; top: 0; height: auto; flex-direction: row; overflow-x: auto; padding: 8px;
+          border-right: 0; border-bottom: 1px solid var(--line); background: var(--bg); z-index: 4; gap: 4px; }
+    nav a { white-space: nowrap; padding: 7px 11px; gap: 6px; }
+    nav .sep { display: none; }
+    nav .side-card { display: none; }
+    section { padding: 16px 12px; }
+    h2 { font-size: 18px; }
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .card .body { padding: 8px; gap: 6px; }
+    .card textarea { min-height: 44px; }
+    .actions { flex-direction: column; }
+    .bar { gap: 8px; }
+    .bar .btn { flex: 1 1 auto; }
+    .tiles { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .tile .v { font-size: 22px; }
+    table { display: block; overflow-x: auto; white-space: nowrap; }
+    .form { grid-template-columns: 1fr; }
+    #logbox { height: calc(100vh - 260px); font-size: 11.5px; }
+    #ytMobile { display: flex !important; }
+  }
+  #ytMobile { display: none; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted);
+              padding: 8px 12px; border-bottom: 1px solid var(--line); }
   .toast { position: fixed; bottom: 22px; right: 22px; background: var(--panel2); border: 1px solid var(--line);
            padding: 11px 16px; border-radius: 10px; opacity: 0; transform: translateY(10px); transition: .25s; z-index: 50; }
   .toast.show { opacity: 1; transform: none; }
@@ -129,7 +159,7 @@
   <label class="switch" title="Check all streamers automatically">
     <input type="checkbox" id="autoToggle"><span></span> Auto every
   </label>
-  <input type="number" id="autoMin" value="60" min="10" style="width:70px"> min
+  <input type="number" id="autoMin" value="60" min="10" style="width:70px"> <span class="autoLbl">min</span>
   <button class="btn" id="stopBtn" disabled>■ Stop</button>
   <button class="btn" onclick="openClipModal()">＋ Clip a VOD</button>
   <button class="btn primary" id="runBtn" onclick="runAll()">▶ Check streamers now</button>
@@ -156,6 +186,7 @@
   </nav>
 
   <div>
+    <div id="ytMobile"><span class="dot" id="dYtM"></span><span id="tYtM"></span></div>
     <!-- REVIEW -->
     <section id="review" class="active">
       <h2>Review queue</h2>
@@ -306,6 +337,7 @@ async function poll() {
       s.channel ? `Posting to: <b style="color:var(--text)">${esc(s.channel.title)}</b>` :
       s.youtube_connected ? "YouTube connected" :
       s.has_client_secret ? "YouTube not connected" : "client_secret.json missing";
+    $("#dYtM").className = $("#dYt").className; $("#tYtM").innerHTML = $("#tYt").innerHTML;
     $("#ytBtn").style.display = s.youtube_connected || s.yt_signing_in ? "none" : "";
     $("#ytSwitch").style.display = s.youtube_connected && !s.yt_signing_in ? "" : "none";
     $("#autoToggle").checked = s.auto.enabled;
