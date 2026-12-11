@@ -5,6 +5,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 import webbrowser
 from pathlib import Path
 
@@ -89,10 +90,205 @@ def refresh_stats() -> None:
         stats_job["busy"] = False
 
 
+# ---------------- job queue, schedules, Ask Claude ----------------
+SCHEDULES = ROOT / "schedules.json"
+QUEUE = ROOT / "queue.json"
+CHAT = ROOT / "chat.json"
+data_lock = threading.RLock()
+agent_state = {"busy": False, "status": ""}
+
+
+def write_json(p: Path, data) -> None:
+    p.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+def video_id(url: str) -> str:
+    import re
+    m = re.search(r"(?:v=|youtu\.be/|shorts/|live/)([\w-]{11})", url or "")
+    return m.group(1) if m else (url or "")
+
+
+def already_clipped(url: str) -> bool:
+    vid = video_id(url)
+    return any(vid and vid in d for d in read_json(STATE, {}).get("done_vods", []))
+
+
+def enqueue_clip(url: str, streamer: str, title: str) -> str:
+    name = title or url
+    if not url.startswith("http"):
+        return f"Skipped '{name}': not a link"
+    if already_clipped(url):
+        return f"Skipped '{name}': already clipped"
+    with data_lock:
+        q = read_json(QUEUE, [])
+        if any(video_id(j["url"]) == video_id(url) for j in q) or \
+                (running() and video_id(url) in (job["label"] or "")):
+            return f"'{name}' is already queued"
+        q.append({"url": url, "streamer": streamer or "Streamer", "title": name,
+                  "added": time.strftime("%Y-%m-%d %H:%M")})
+        write_json(QUEUE, q)
+    add_log(f"Queued for clipping: {name}")
+    return f"Queued to clip: {name}"
+
+
+def fmt_ts(ts) -> str:
+    return time.strftime("%a %d %b %H:%M", time.localtime(ts)) if ts else "?"
+
+
+def execute_actions(actions: list[dict], source: str) -> list[str]:
+    from clipper.agent import next_run
+    done, clips = [], 0
+    for a in actions:
+        t = a.get("type")
+        if t == "clip_now":
+            clips += 1
+            if source == "schedule" and clips > 2:  # unattended runs: at most 2 VODs each
+                done.append(f"Skipped '{a.get('title') or a.get('url')}': max 2 clips per scheduled run")
+                continue
+            done.append(enqueue_clip(a.get("url", ""), a.get("streamer", ""), a.get("title", "")))
+        elif t == "schedule":
+            s = {k: a.get(k, "") for k in ("task", "url", "streamer", "prompt", "repeat",
+                                            "at", "time", "note", "title")}
+            if s["task"] not in ("clip_url", "scout") or s["repeat"] not in ("once", "daily"):
+                done.append("Couldn't add a schedule (unclear task)")
+                continue
+            s["next"] = next_run(s)
+            if not s["next"]:
+                done.append(f"Couldn't schedule '{s['note'] or s['task']}' (bad time)")
+                continue
+            with data_lock:
+                sch = read_json(SCHEDULES, [])
+                key = lambda x: (x["task"], x["repeat"], x.get("time"), x.get("at"),
+                                 x.get("url"), x.get("prompt"))
+                if any(key(x) == key(s) for x in sch):
+                    done.append(f"Already scheduled: {s['note'] or s['task']}")
+                    continue
+                if len(sch) >= 25:
+                    done.append("Schedule list is full (25) - delete some first")
+                    continue
+                s.update(id=uuid.uuid4().hex[:6], created=time.strftime("%Y-%m-%d %H:%M"), by=source)
+                sch.append(s)
+                write_json(SCHEDULES, sch)
+            when = f"daily at {s['time']}" if s["repeat"] == "daily" else fmt_ts(s["next"])
+            done.append(f"Scheduled {s['note'] or s['task']} - {when}")
+        elif t == "cancel_schedule":
+            with data_lock:
+                sch = read_json(SCHEDULES, [])
+                keep = [x for x in sch if x["id"] != a.get("schedule_id")]
+                write_json(SCHEDULES, keep)
+            done.append("Removed a schedule" if len(keep) < len(sch) else "No such schedule")
+    return done
+
+
+def chat_add(role: str, text: str, **extra) -> None:
+    with data_lock:
+        chat = read_json(CHAT, [])
+        chat.append({"role": role, "text": text, "time": time.strftime("%Y-%m-%d %H:%M"), **extra})
+        write_json(CHAT, chat[-200:])
+
+
+def agent_context() -> dict:
+    cfg = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    state = read_json(STATE, {})
+    return {
+        "youtube_channel": (channel_info() or {}).get("title"),
+        "streamers_in_config": [{"name": s["name"], "url": s["url"]} for s in cfg.get("streamers", [])],
+        "schedules": [{"schedule_id": s["id"], "task": s["task"], "repeat": s["repeat"],
+                       "time": s.get("time"), "at": s.get("at"), "url": s.get("url"),
+                       "prompt": s.get("prompt"), "note": s.get("note"), "next": fmt_ts(s.get("next")),
+                       "last_ran": fmt_ts(s["last"]) if s.get("last") else "never"}
+                      for s in read_json(SCHEDULES, [])],
+        "clip_queue": [j["title"] for j in read_json(QUEUE, [])],
+        "clipping_now": job["label"] if running() else None,
+        "already_clipped_vods": state.get("done_vods", [])[-40:],
+        "clips_waiting_for_review": len(state.get("pending_uploads", [])),
+        "clips_posted": len(state.get("uploaded", [])),
+    }
+
+
+def agent_job(message: str, source: str) -> None:
+    from clipper.agent import run_agent
+    agent_state.update(busy=True, status="Claude is thinking...")
+    try:
+        cfg = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+        history = [m for m in read_json(CHAT, []) if m["role"] in ("user", "claude")]
+        if source == "chat" and history and history[-1]["role"] == "user":
+            history = history[:-1]  # that's the message being answered
+
+        def status(s):
+            agent_state["status"] = s
+            add_log(s)
+        res = run_agent(message, agent_context(), history, cfg, log=status)
+        done = execute_actions(res["actions"], source)
+        chat_add("claude", res["reply"] or "(no reply)", actions=done,
+                 lookups=[f"{k}: {q} ({n})" for k, q, n in res["lookups"]], source=source)
+    except Exception as e:
+        chat_add("claude", f"Something went wrong: {e}", actions=[], source=source)
+        add_log(f"Ask Claude failed: {e}")
+    finally:
+        agent_state.update(busy=False, status="")
+
+
+def start_agent(message: str, source: str) -> bool:
+    if agent_state["busy"]:
+        return False
+    agent_state["busy"] = True
+    threading.Thread(target=agent_job, args=(message, source), daemon=True).start()
+    return True
+
+
+def run_due_schedules() -> None:
+    from clipper.agent import next_run
+    now = time.time()
+    with data_lock:
+        sch = read_json(SCHEDULES, [])
+        changed = False
+        for s in list(sch):
+            if not s.get("next") or s["next"] > now:
+                continue
+            label = s.get("note") or s["task"]
+            if s["task"] == "scout":
+                if agent_state["busy"]:
+                    continue  # try again next tick
+                chat_add("system", f"⏰ Scheduled: {label}")
+                add_log(f"Schedule fired: {label}")
+                start_agent(s["prompt"] or label, "schedule")
+            else:
+                add_log(f"Schedule fired: {label}")
+                chat_add("system", f"⏰ Scheduled: {label} - "
+                         + enqueue_clip(s.get("url", ""), s.get("streamer", ""), s.get("title") or label))
+            s["last"] = now
+            if s["repeat"] == "daily":
+                s["next"] = next_run(s, after=now + 60)
+            else:
+                sch.remove(s)
+            changed = True
+        if changed:
+            write_json(SCHEDULES, sch)
+
+
+def start_next_queued() -> None:
+    if running():
+        return
+    with data_lock:
+        q = read_json(QUEUE, [])
+        if not q:
+            return
+        j = q.pop(0)
+        write_json(QUEUE, q)
+    start_job(["--url", j["url"], "--streamer", j["streamer"], "--no-upload"],
+              f"Clip {j['title']} [{video_id(j['url'])}]")
+
+
 def scheduler():
     last_stats_check = 0.0
     while True:
         time.sleep(15)
+        try:
+            run_due_schedules()
+            start_next_queued()
+        except Exception as e:
+            add_log(f"Scheduler error: {e}")
         # daily stats snapshot (checked hourly; runs when the last one is >= 23h old)
         if time.time() - last_stats_check > 3600:
             last_stats_check = time.time()
@@ -204,6 +400,54 @@ def set_auto():
     auto["minutes"] = max(10, int(d.get("minutes", auto["minutes"])))
     auto["next"] = time.time() + 5 if auto["enabled"] else None
     return jsonify(auto)
+
+
+@app.get("/api/agent")
+def agent_get():
+    sch = sorted(read_json(SCHEDULES, []), key=lambda s: s.get("next") or 0)
+    for s in sch:
+        s["next_h"] = fmt_ts(s.get("next"))
+    return jsonify({"chat": read_json(CHAT, [])[-80:], "busy": agent_state["busy"],
+                    "status": agent_state["status"], "schedules": sch,
+                    "queue": read_json(QUEUE, []),
+                    "clipping_now": job["label"] if running() else None})
+
+
+@app.post("/api/agent")
+def agent_post():
+    msg = ((request.json or {}).get("message") or "").strip()
+    if not msg:
+        return jsonify(ok=False, error="Type a message"), 400
+    if agent_state["busy"]:
+        return jsonify(ok=False, error="Claude is still working on the last one"), 409
+    chat_add("user", msg)
+    start_agent(msg, "chat")
+    return jsonify(ok=True)
+
+
+@app.post("/api/agent/clear")
+def agent_clear():
+    write_json(CHAT, [])
+    return jsonify(ok=True)
+
+
+@app.post("/api/schedules/delete")
+def schedule_delete():
+    sid = (request.json or {}).get("id")
+    with data_lock:
+        write_json(SCHEDULES, [s for s in read_json(SCHEDULES, []) if s["id"] != sid])
+    return jsonify(ok=True)
+
+
+@app.post("/api/queue/delete")
+def queue_delete():
+    i = int((request.json or {}).get("index", -1))
+    with data_lock:
+        q = read_json(QUEUE, [])
+        if 0 <= i < len(q):
+            q.pop(i)
+            write_json(QUEUE, q)
+    return jsonify(ok=True)
 
 
 @app.get("/api/stats")

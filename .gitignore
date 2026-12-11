@@ -16,3 +16,6 @@ work/
 __pycache__/
 *.pyc
 .venv/
+schedules.json
+queue.json
+chat.json

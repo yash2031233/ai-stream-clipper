@@ -46,6 +46,18 @@ Double-click **Start Clipper.bat** (or run `python ui.py`). It opens http://127.
 
 With `require_approval: true` (the default), nothing posts until you approve it.
 
+## Ask Claude (find streams + auto-schedules)
+
+The **Ask Claude** tab is a chat box. Ask things like "find Kai Cenat's newest stream and
+clip it" or "clip Speed's new streams every day". Claude searches YouTube (via yt-dlp, no API
+quota), queues VODs for clipping, and can create its own schedules:
+
+- **scout** - at a set time Claude runs again with a saved instruction, finds new streams and queues them (max 2 per run)
+- **clip_url** - clip one specific VOD later (e.g. after a live stream ends)
+
+Schedules run while the dashboard is open. Clips still wait in the review queue for your
+approval before anything is posted. Runs on your Claude subscription through `claude -p`.
+
 ## Command line
 
 ```powershell

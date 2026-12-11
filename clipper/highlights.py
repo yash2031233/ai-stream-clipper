@@ -73,14 +73,19 @@ def _format_window(segments, loud, t0, t1) -> str:
 
 
 def _ask_claude(prompt: str, cfg: dict) -> list[dict]:
+    return ask_claude_json(prompt, SCHEMA, SYSTEM, cfg).get("clips", [])
+
+
+def ask_claude_json(prompt: str, schema: dict, system: str, cfg: dict) -> dict:
+    """One headless `claude -p` call that must answer with JSON matching `schema`."""
     exe = shutil.which(cfg.get("claude_cmd", "claude"))  # resolves claude.exe/.cmd on Windows
     if not exe:
         raise FileNotFoundError("Claude Code CLI not found - install it or set claude_cmd in config.yaml")
     cmd = [
         exe, "-p",
         "--output-format", "json",
-        "--json-schema", json.dumps(SCHEMA),
-        "--system-prompt", SYSTEM,
+        "--json-schema", json.dumps(schema),
+        "--system-prompt", system,
         "--tools", "",                 # no tools: pure text in, JSON out
         "--no-session-persistence",
     ]
@@ -98,8 +103,8 @@ def _ask_claude(prompt: str, cfg: dict) -> list[dict]:
     if data is None:  # fall back to pulling JSON out of the text result
         text = envelope.get("result", "")
         m = re.search(r"\{.*\}", text, re.S)
-        data = json.loads(m.group(0)) if m else {"clips": []}
-    return data.get("clips", [])
+        data = json.loads(m.group(0)) if m else {}
+    return data
 
 
 def find_highlights(segments, loud, streamer: str, cfg: dict) -> list[dict]:
