@@ -7,6 +7,7 @@
 """
 import argparse
 import json
+import os
 import re
 import time
 import traceback
@@ -63,7 +64,36 @@ def repost(n: int, cfg: dict) -> None:
 
 
 def save_state(state: dict) -> None:
-    STATE.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    tmp = STATE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    os.replace(tmp, STATE)
+
+
+LOCK = Path("state.lock")
+
+
+def mutate_state(fn) -> dict:
+    """Read the latest state.json, apply fn, write it back - under a lock file, so a
+    posting job and a clipping job running at the same time never undo each other."""
+    t0 = time.time()
+    while True:
+        try:
+            fd = os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            break
+        except FileExistsError:
+            if time.time() - LOCK.stat().st_mtime > 60:  # left behind by a crashed run
+                LOCK.unlink(missing_ok=True)
+            elif time.time() - t0 > 120:
+                raise TimeoutError("state.json is locked")
+            time.sleep(0.2)
+    try:
+        state = load_state()
+        fn(state)
+        save_state(state)
+        return state
+    finally:
+        os.close(fd)
+        LOCK.unlink(missing_ok=True)
 
 
 def safe(name: str) -> str:
@@ -96,6 +126,7 @@ def process_vod(vod: dict, streamer: dict, cfg: dict, state: dict) -> None:
     (d / "highlights.json").write_text(json.dumps(clips, indent=2), encoding="utf-8")
     print(f"  picked {len(clips)} clips")
 
+    new_items = []
     for i, c in enumerate(clips, 1):
         out = d / f"clip_{i:02d}" / "short.mp4"
         print(f"  cutting {i}: {c['title']} ({c['end'] - c['start']:.0f}s)")
@@ -106,14 +137,16 @@ def process_vod(vod: dict, streamer: dict, cfg: dict, state: dict) -> None:
                 f"Streamer: {streamer['name']} - {streamer.get('credit', '')}\n"
                 f"Watch the full stream and support them!\n\n#shorts "
                 + " ".join("#" + re.sub(r'\W', '', t) for t in tags[:3]))
-        state["pending_uploads"].append({
+        new_items.append({
             "file": str(out), "title": c["title"], "description": desc,
             "tags": tags, "score": c.get("score"), "streamer": streamer["name"],
             "vod": vod["title"], "length": round(c["end"] - c["start"]),
         })
 
-    state["done_vods"].append(vod["id"])
-    save_state(state)
+    def add(s):
+        s["pending_uploads"] += new_items
+        s["done_vods"].append(vod["id"])
+    state.update(mutate_state(add))
     from clipper.notify import new_clips
     new_clips(len(clips), vod["title"], cfg)
     src.unlink(missing_ok=True)  # full VODs are huge; clips are kept
@@ -135,14 +168,15 @@ def upload_pending(cfg: dict, state: dict) -> None:
     reviews = load_reviews()
     need_ok = cfg.get("require_approval", False)
     n = 0
-    queue = list(state["pending_uploads"])
+    drop = lambda f: lambda s: s.__setitem__(
+        "pending_uploads", [p for p in s["pending_uploads"] if p["file"] != f])
+    queue = list(load_state()["pending_uploads"])
     for item in queue:
         if n >= cfg["max_uploads_per_run"]:
             break
         r = reviews.get(item["file"], {})
         if r.get("status") == "rejected":
-            state["pending_uploads"].remove(item)
-            save_state(state)
+            mutate_state(drop(item["file"]))
             continue
         if need_ok and r.get("status") != "approved":
             continue  # waiting for you to approve it in the UI
@@ -160,11 +194,15 @@ def upload_pending(cfg: dict, state: dict) -> None:
                 return
             raise
         print(f"  -> https://youtube.com/shorts/{vid}")
-        state["pending_uploads"] = [p for p in state["pending_uploads"]
-                                    if p["file"] != item["file"]]
-        state.setdefault("uploaded", []).append({**item, "video_id": vid})
-        save_state(state)
+
+        def posted(s, item=item, vid=vid):
+            drop(item["file"])(s)
+            s.setdefault("uploaded", []).append({**item, "video_id": vid})
+        mutate_state(posted)
         n += 1
+    left = sum(1 for p in load_state()["pending_uploads"]
+               if reviews.get(p["file"], {}).get("status") == "approved")
+    print(f"posted {n}; {left} approved clip(s) still waiting" if left else f"posted {n}")
 
 
 def run_once(cfg: dict, args) -> None:

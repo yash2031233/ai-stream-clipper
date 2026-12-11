@@ -23,3 +23,5 @@ repost_queue.json
 uploads_log.json
 branding/
 notify_state.json
+state.lock
+state.tmp

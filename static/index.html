@@ -234,7 +234,7 @@
       <h2>Review queue</h2>
       <p class="sub">Clips Claude picked. Edit titles, approve the good ones, then post. Unapproved clips never go up.</p>
       <div class="bar">
-        <button class="btn primary" onclick="uploadApproved()">⬆ Post approved clips</button>
+        <button class="btn primary" id="postBtn" onclick="uploadApproved()">⬆ Post approved clips</button>
         <button class="btn" onclick="approveAll()">✓ Approve all new</button>
         <select id="filter" onchange="renderReview()">
           <option value="active">New + approved</option>
@@ -345,7 +345,8 @@
 
 <script>
 const $ = s => document.querySelector(s);
-let cfg = null, clipsData = {pending: [], uploaded: []}, logLen = 0, wasRunning = false;
+let cfg = null, clipsData = {pending: [], uploaded: []}, logLen = 0, wasRunning = false,
+    wasUploading = false, pollN = 0;
 
 const SETTINGS = [
   ["clips_per_vod", "Clips per stream", "How many Shorts to cut from each VOD", "number"],
@@ -421,9 +422,12 @@ async function poll() {
     $("#tAuto").textContent = s.auto.enabled
       ? `Auto: next check ${s.auto.next ? new Date(s.auto.next*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "soon"}`
       : "Auto mode off";
-    if (wasRunning && !s.running) loadClips();
-    if (s.running && s.elapsed % 10 < 2) loadClips();
-    wasRunning = s.running;
+    const busy = s.running || s.uploading;
+    if ((wasRunning && !busy) || (wasUploading && !s.uploading)) loadClips();
+    else if (busy && ++pollN % 5 === 0) loadClips();   // ~every 10s, updates cards in place
+    wasRunning = busy; wasUploading = s.uploading;
+    $("#postBtn").disabled = s.uploading;
+    $("#postBtn").textContent = s.uploading ? "⏳ Posting…" : "⬆ Post approved clips";
   } catch (e) { $("#jobText").textContent = "Dashboard offline"; }
 }
 const fmt = t => t >= 3600 ? `${Math.floor(t/3600)}h ${Math.floor(t%3600/60)}m` : `${Math.floor(t/60)}m ${t%60}s`;
@@ -432,20 +436,29 @@ const fmt = t => t >= 3600 ? `${Math.floor(t/3600)}h ${Math.floor(t%3600/60)}m` 
 async function loadClips() {
   clipsData = await api("/api/clips");
   const n = clipsData.pending.filter(c => c.review === "new").length;
-  $("#cReview").textContent = n || "";
   $("#cPosted").textContent = clipsData.uploaded.length || "";
   $("#tVods").textContent = `${clipsData.vods_done} VOD${clipsData.vods_done === 1 ? "" : "s"} processed`;
-  const appr = clipsData.pending.filter(c => c.review === "approved").length;
-  $("#quotaNote").textContent = appr ? `${appr} approved, waiting to post` : "";
-  renderReview(); renderPosted();
+  updateCounts(); renderReview(); renderPosted();
 }
 function scoreColor(s) { return s >= 8 ? "#1f9d57" : s >= 6 ? "#b8860b" : "#6b7280"; }
-function renderReview() {
+let reviewKey = null;
+const reviewList = () => {
   const f = $("#filter").value;
-  const list = clipsData.pending.filter(c => f === "all" ? true : f === "active" ? c.review !== "rejected" : c.review === f);
-  const grid = $("#reviewGrid");
-  // don't re-render while the user is typing in a card
-  if (grid.contains(document.activeElement) && document.activeElement.matches("input,textarea")) return;
+  return clipsData.pending.filter(c => f === "all" ? true : f === "active" ? c.review !== "rejected" : c.review === f);
+};
+// Update cards in place. Rebuilding the grid (and every <video>) on each poll is what
+// made buttons miss clicks and videos restart, so only rebuild when the set of clips changes.
+function renderReview() {
+  const list = reviewList(), grid = $("#reviewGrid");
+  const key = $("#filter").value + "|" + list.map(c => c.file).join("|");
+  if (key === reviewKey) {
+    for (const c of list) {
+      const card = grid.querySelector(`.card[data-file="${CSS.escape(c.file)}"]`);
+      if (card) paintCard(card, c);
+    }
+    return;
+  }
+  reviewKey = key;
   if (!list.length) { grid.innerHTML = `<div class="empty" style="grid-column:1/-1">No clips here yet.<br>
     Click <b>Check streamers now</b> or <b>Clip a VOD</b> to make some.</div>`; return; }
   grid.innerHTML = list.map(c => `
@@ -466,24 +479,47 @@ function renderReview() {
       </div>
     </div>`).join("");
 }
-const fileOf = el => el.closest(".card").dataset.file;
-async function edit(el, key) { await api("/api/review", {file: fileOf(el), [key]: el.value}); toast("Saved"); }
-async function setReview(el, status) {
-  const file = fileOf(el), c = clipsData.pending.find(x => x.file === file);
-  const next = c.review === status ? "new" : status;
-  await api("/api/review", {file, status: next}); c.review = next;
+function paintCard(card, c) {
+  card.className = `card ${c.review}`;
+  card.querySelector(".btn.ok").classList.toggle("on", c.review === "approved");
+  card.querySelector(".btn.no").classList.toggle("on", c.review === "rejected");
+  // never overwrite a field you're typing in or just edited
+  const t = card.querySelector("input.title"), d = card.querySelector("textarea");
+  if (t !== document.activeElement && !t.dataset.dirty) t.value = c.title;
+  if (d !== document.activeElement && !d.dataset.dirty) d.value = c.description;
+}
+function updateCounts() {
   $("#cReview").textContent = clipsData.pending.filter(c => c.review === "new").length || "";
-  renderReview();
+  const appr = clipsData.pending.filter(c => c.review === "approved").length;
+  $("#quotaNote").textContent = appr ? `${appr} approved, waiting to post` : "";
+}
+const fileOf = el => el.closest(".card").dataset.file;
+async function edit(el, key) {
+  el.dataset.dirty = "1";
+  const c = clipsData.pending.find(x => x.file === fileOf(el));
+  try { await api("/api/review", {file: c.file, [key]: el.value}); c[key] = el.value; toast("Saved"); }
+  catch (e) { toast("Couldn't save: " + e.message); }
+  finally { delete el.dataset.dirty; }
+}
+async function setReview(el, status) {
+  const card = el.closest(".card"), c = clipsData.pending.find(x => x.file === card.dataset.file);
+  const prev = c.review, next = prev === status ? "new" : status;
+  c.review = next; paintCard(card, c); updateCounts();   // instant feedback
+  try { await api("/api/review", {file: c.file, status: next}); }
+  catch (e) { c.review = prev; paintCard(card, c); updateCounts(); toast("Couldn't save: " + e.message); return; }
+  if ($("#filter").value !== "all" && $("#filter").value !== "active") renderReview(); // may leave this view
 }
 async function approveAll() {
-  for (const c of clipsData.pending.filter(c => c.review === "new")) {
-    await api("/api/review", {file: c.file, status: "approved"}); c.review = "approved";
-  }
-  loadClips(); toast("All new clips approved");
+  const todo = clipsData.pending.filter(c => c.review === "new");
+  todo.forEach(c => c.review = "approved"); renderReview(); updateCounts();
+  await Promise.all(todo.map(c => api("/api/review", {file: c.file, status: "approved"})));
+  toast(`${todo.length} clip${todo.length === 1 ? "" : "s"} approved`);
 }
 async function uploadApproved() {
-  try { await api("/api/run", {upload_only: true}); toast("Posting approved clips…"); }
-  catch (e) { toast(e.message); }
+  if (!clipsData.pending.some(c => c.review === "approved")) return toast("Approve some clips first");
+  const b = $("#postBtn"); b.disabled = true;
+  try { await api("/api/run", {upload_only: true}); toast("Posting approved clips… (see Activity log)"); }
+  catch (e) { toast(e.message); b.disabled = false; }
 }
 function renderPosted() {
   $("#postedBody").innerHTML = clipsData.uploaded.length ? clipsData.uploaded.map(u => `

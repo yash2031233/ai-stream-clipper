@@ -70,6 +70,34 @@ def start_job(args: list[str], label: str) -> bool:
     return True
 
 
+upjob = {"proc": None}  # posting runs in its own slot, so it works during long clip jobs
+
+
+def uploading() -> bool:
+    return upjob["proc"] is not None and upjob["proc"].poll() is None
+
+
+def start_upload() -> bool:
+    with lock:
+        if uploading():
+            return False
+        add_log(f"──── {time.strftime('%H:%M:%S')}  Posting approved clips ────")
+        proc = subprocess.Popen(
+            [sys.executable, "-u", "run.py", "--upload-only"], cwd=ROOT,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, encoding="utf-8", errors="replace",
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        upjob["proc"] = proc
+
+    def pump():
+        for line in proc.stdout:
+            add_log("[post] " + line)
+        add_log(f"──── posting finished (exit {proc.wait()}) ────")
+    threading.Thread(target=pump, daemon=True).start()
+    return True
+
+
 stats_job = {"busy": False, "error": None}
 
 
@@ -326,6 +354,7 @@ def status():
     lines = list(log)
     return jsonify({
         "running": running(),
+        "uploading": uploading(),
         "label": job["label"] if running() else None,
         "elapsed": int(time.time() - job["started"]) if running() else 0,
         "auto": auto,
@@ -341,6 +370,9 @@ def status():
 @app.get("/api/clips")
 def clips():
     state = read_json(STATE, {"pending_uploads": [], "uploaded": []})
+    have = {u.get("video_id") for u in state.setdefault("uploaded", [])}
+    state["uploaded"] += [e for e in read_json(ROOT / "uploads_log.json", [])
+                          if e["video_id"] not in have]  # reposts to the new channel
     reviews = read_json(REVIEWS, {})
     pending = []
     for item in state.get("pending_uploads", []):
@@ -379,7 +411,9 @@ def run():
     if d.get("no_upload"):
         args.append("--no-upload")
     if d.get("upload_only"):
-        args, label = ["--upload-only"], "Upload approved clips"
+        if not start_upload():
+            return jsonify(ok=False, error="Already posting - give it a minute"), 409
+        return jsonify(ok=True)
     if not start_job(args, label):
         return jsonify(ok=False, error="A job is already running"), 409
     return jsonify(ok=True)
