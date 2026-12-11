@@ -6,211 +6,268 @@
 <title>Clipper Studio</title>
 <style>
   :root {
-    --bg: #0d0f14; --panel: #151821; --panel2: #1c2030; --line: #262b3b;
-    --text: #e8eaf0; --muted: #8a90a2; --accent: #ff4d6d; --accent2: #ff8a5b;
-    --green: #35d07f; --yellow: #f5c84c; --red: #ff5c5c; --blue: #5b9dff;
-    --r: 12px;
+    --bg: #000; --panel: #0a0a0a; --panel2: #121212; --hover: #161616;
+    --line: #1f1f1f; --line2: #2e2e2e;
+    --text: #ededed; --muted: #8f8f8f; --faint: #5c5c5c; --white: #fff;
+    --r: 6px;
+    --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-         font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  html { color-scheme: dark; }
+  body { margin: 0; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased;
+         font: 13.5px/1.5 "Inter", "Segoe UI Variable Text", "Segoe UI", -apple-system, system-ui, sans-serif; }
   button, input, select, textarea { font: inherit; color: inherit; }
-  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px;
-           border-bottom: 1px solid var(--line); background: var(--panel);
-           position: sticky; top: 0; z-index: 5; height: 60px; }
-  .logo { font-weight: 800; font-size: 18px; letter-spacing: -.3px; display: flex; align-items: center; gap: 8px; }
-  .logo i { width: 26px; height: 26px; border-radius: 7px; display: inline-grid; place-items: center;
-            background: linear-gradient(135deg, var(--accent), var(--accent2)); font-style: normal; font-size: 13px; }
-  .pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 99px;
-          background: var(--panel2); border: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-  .dot.on { background: var(--green); box-shadow: 0 0 0 4px #35d07f22; animation: pulse 1.4s infinite; }
-  .dot.ok { background: var(--green); } .dot.warn { background: var(--yellow); }
-  @keyframes pulse { 50% { box-shadow: 0 0 0 7px #35d07f00; } }
+  ::selection { background: #fff; color: #000; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #242424; border-radius: 10px; border: 3px solid var(--bg); }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  /* ---------- top bar ---------- */
+  header { display: flex; align-items: center; gap: 12px; padding: 0 20px; height: 52px;
+           border-bottom: 1px solid var(--line); background: rgba(0,0,0,.85); backdrop-filter: blur(8px);
+           position: sticky; top: 0; z-index: 5; }
+  .logo { font-weight: 600; font-size: 14px; letter-spacing: -.01em; display: flex; align-items: center; gap: 9px; }
+  .logo i { width: 18px; height: 18px; border-radius: 4px; background: var(--white); display: inline-block; position: relative; }
+  .logo i::after { content: ""; position: absolute; inset: 5px 5px 5px 5px; border-radius: 1px; background: #000; }
+  .logo b { font-weight: 600; } .logo span { color: var(--muted); font-weight: 400; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; height: 26px; padding: 0 10px; border-radius: 99px;
+          border: 1px solid var(--line); font-size: 12px; color: var(--muted); max-width: 46vw; overflow: hidden;
+          white-space: nowrap; text-overflow: ellipsis; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex-shrink: 0; }
+  .dot.on { background: var(--white); animation: pulse 1.6s ease-in-out infinite; }
+  .dot.ok { background: var(--text); }
+  .dot.warn { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
+  @keyframes pulse { 50% { opacity: .3; } }
   .spacer { flex: 1; }
-  .btn { border: 1px solid var(--line); background: var(--panel2); padding: 8px 14px; border-radius: 9px;
-         cursor: pointer; white-space: nowrap; transition: .15s; }
-  .btn:hover { border-color: #3a4157; background: #23283a; }
-  .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); border: 0; font-weight: 600; }
-  .btn.primary:hover { filter: brightness(1.08); }
-  .btn.danger { color: var(--red); }
-  .btn:disabled { opacity: .45; cursor: not-allowed; }
-  .btn.sm { padding: 5px 10px; font-size: 12.5px; }
-  main { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 60px); }
-  nav { border-right: 1px solid var(--line); padding: 16px 10px; display: flex; flex-direction: column; gap: 2px;
-        position: sticky; top: 60px; height: calc(100vh - 60px); }
-  nav a { padding: 9px 12px; border-radius: 9px; color: var(--muted); cursor: pointer; display: flex;
-          justify-content: space-between; user-select: none; }
-  nav a:hover { background: var(--panel); color: var(--text); }
-  nav a.active { background: var(--panel2); color: var(--text); }
-  nav .count { background: var(--accent); color: #fff; border-radius: 99px; padding: 0 7px; font-size: 11.5px; font-weight: 600; }
-  nav .count:empty { display: none; }
-  nav .sep { height: 1px; background: var(--line); margin: 12px 6px; }
-  nav .side-card { margin-top: auto; padding: 12px; border: 1px solid var(--line); border-radius: var(--r);
-                   background: var(--panel); font-size: 12.5px; color: var(--muted); }
-  section { padding: 24px 28px; display: none; }
-  section.active { display: block; }
-  h2 { margin: 0 0 4px; font-size: 20px; } .sub { color: var(--muted); margin: 0 0 20px; }
-  .bar { display: flex; gap: 10px; align-items: center; margin-bottom: 18px; flex-wrap: wrap; }
+  header .switch { white-space: nowrap; font-size: 12.5px; }
+  #autoMin { width: 52px; height: 28px; padding: 0 6px; font: 12px var(--mono); text-align: center; }
+  .autoLbl { font-size: 12px; color: var(--muted); margin-left: -6px; }
+  #autoMin::-webkit-inner-spin-button { display: none; }
+
+  /* ---------- buttons & inputs ---------- */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px;
+         border: 1px solid var(--line2); background: transparent; border-radius: var(--r); cursor: pointer;
+         white-space: nowrap; font-weight: 500; font-size: 13px; transition: background .12s, border-color .12s, color .12s; }
+  .btn:hover { background: var(--hover); border-color: #3a3a3a; }
+  .btn:active { transform: translateY(.5px); }
+  .btn.primary { background: var(--white); color: #000; border-color: var(--white); }
+  .btn.primary:hover { background: #d6d6d6; border-color: #d6d6d6; }
+  .btn.danger:hover { color: var(--white); border-color: var(--muted); }
+  .btn:disabled { opacity: .35; cursor: not-allowed; transform: none; }
+  .btn.sm { height: 28px; padding: 0 10px; font-size: 12.5px; }
   input[type=text], input[type=number], select, textarea {
-    background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 8px 11px; outline: none; }
-  input:focus, textarea:focus, select:focus { border-color: var(--accent); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 230px)); gap: 18px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden;
-          display: flex; flex-direction: column; }
-  .card.approved { border-color: #35d07f66; } .card.rejected { opacity: .45; }
+    background: var(--bg); border: 1px solid var(--line2); border-radius: var(--r); padding: 6px 10px; outline: none;
+    transition: border-color .12s, box-shadow .12s; }
+  input[type=text], input[type=number], select { height: 32px; }
+  input:focus, textarea:focus, select:focus { border-color: var(--muted); box-shadow: 0 0 0 3px rgba(255,255,255,.06); }
+  input::placeholder, textarea::placeholder { color: var(--faint); }
+  select { padding-right: 28px; appearance: none; cursor: pointer;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 14px) 50%, calc(100% - 10px) 50%; background-size: 4px 4px; background-repeat: no-repeat; }
+
+  /* ---------- layout ---------- */
+  main { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-height: calc(100vh - 52px); }
+  main > div { min-width: 0; }
+  nav { border-right: 1px solid var(--line); padding: 14px 10px; display: flex; flex-direction: column; gap: 1px;
+        position: sticky; top: 52px; height: calc(100vh - 52px); }
+  nav a { height: 32px; padding: 0 10px; border-radius: var(--r); color: var(--muted); cursor: pointer; display: flex;
+          align-items: center; justify-content: space-between; user-select: none; font-weight: 450; transition: .12s; }
+  nav a:hover { color: var(--text); background: var(--panel); }
+  nav a.active { color: var(--white); background: var(--panel2); }
+  nav .count { font: 500 11.5px var(--mono); color: var(--muted); min-width: 18px; text-align: right; }
+  nav a.active .count { color: var(--text); }
+  nav .count:empty { display: none; }
+  nav .sep { height: 1px; background: var(--line); margin: 12px 4px; }
+  nav .side-card { margin-top: auto; padding: 12px; border: 1px solid var(--line); border-radius: 8px;
+                   font-size: 12px; color: var(--muted); }
+  section { padding: 28px 32px 48px; display: none; max-width: 1280px; }
+  section.active { display: block; }
+  h2 { margin: 0 0 4px; font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+  .sub { color: var(--muted); margin: 0 0 22px; font-size: 13px; }
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
+
+  /* ---------- review cards ---------- */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
+          display: flex; flex-direction: column; transition: border-color .15s, opacity .15s; }
+  .card:hover { border-color: var(--line2); }
+  .card.approved { border-color: #bdbdbd; }
+  .card.rejected { opacity: .38; }
   .card video { width: 100%; aspect-ratio: 9/16; background: #000; display: block; object-fit: cover; }
-  .card .missing { aspect-ratio: 9/16; display: grid; place-items: center; color: var(--muted); background: #000; }
-  .card .body { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-  .card textarea { resize: vertical; min-height: 54px; font-size: 12.5px; width: 100%; }
-  .card input.title { width: 100%; font-weight: 600; }
-  .meta { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); align-items: center; }
-  .tag { background: var(--panel2); border-radius: 6px; padding: 2px 7px; }
-  .score { font-weight: 700; color: #fff; border-radius: 6px; padding: 2px 7px; }
-  .actions { display: flex; gap: 6px; }
-  .actions .btn { flex: 1; }
-  .btn.ok.on { background: var(--green); color: #06140c; border-color: var(--green); font-weight: 600; }
-  .btn.no.on { background: var(--red); color: #1a0505; border-color: var(--red); font-weight: 600; }
-  .empty { border: 1px dashed var(--line); border-radius: var(--r); padding: 50px; text-align: center; color: var(--muted); }
+  .card .missing { aspect-ratio: 9/16; display: grid; place-items: center; color: var(--faint); background: #000; font-size: 12px; }
+  .card .body { padding: 12px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); }
+  .card textarea { resize: vertical; min-height: 56px; font-size: 12.5px; width: 100%; color: #bdbdbd; line-height: 1.45; }
+  .card input.title { width: 100%; font-weight: 550; }
+  .meta { display: flex; gap: 6px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); align-items: center; }
+  .tag { border: 1px solid var(--line2); border-radius: 4px; padding: 0 6px; height: 20px; display: inline-flex; align-items: center; }
+  .score { font: 600 11.5px var(--mono); border: 1px solid var(--line2); border-radius: 4px; padding: 0 6px; height: 20px;
+           display: inline-flex; align-items: center; color: var(--text); }
+  .score.hi { background: var(--white); color: #000; border-color: var(--white); }
+  .meta .len { margin-left: auto; font-family: var(--mono); }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .btn.ok.on { background: var(--white); color: #000; border-color: var(--white); }
+  .btn.no.on { background: var(--panel2); color: var(--white); border-color: var(--muted); }
+  .empty { border: 1px dashed var(--line2); border-radius: 8px; padding: 56px 24px; text-align: center; color: var(--muted); }
+  .empty b { color: var(--text); font-weight: 500; }
+
+  /* ---------- tables ---------- */
+  .table-wrap { border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; max-width: 1040px; }
   table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-  th { color: var(--muted); font-weight: 500; font-size: 12.5px; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: #070707; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; background: var(--panel); white-space: nowrap; }
   td input { width: 100%; }
-  a.link { color: var(--blue); text-decoration: none; } a.link:hover { text-decoration: underline; }
-  .form { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; max-width: 1000px; }
-  .field { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; }
-  .field label { display: block; font-weight: 600; margin-bottom: 4px; }
-  .field .hint { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+  a.link { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--line2); }
+  a.link:hover { border-color: var(--text); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.num { font-family: var(--mono); font-size: 12.5px; }
+
+  /* ---------- settings ---------- */
+  .form { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; max-width: 1040px; }
+  .field { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; }
+  .field label { display: block; font-weight: 500; margin-bottom: 2px; }
+  .field .hint { color: var(--muted); font-size: 12px; margin-bottom: 10px; flex: 1; }
   .field input, .field select { width: 100%; }
-  .switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+  .switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; font-size: 13px; color: var(--muted); }
   .field label.switch { display: inline-flex; font-weight: 400; margin: 0; }
   .switch input { display: none; }
-  .switch span { flex-shrink: 0; }
-  .switch span { width: 36px; height: 20px; border-radius: 99px; background: var(--line); position: relative; transition: .2s; }
-  .switch span::after { content: ""; position: absolute; width: 16px; height: 16px; border-radius: 50%; background: #fff;
-                        top: 2px; left: 2px; transition: .2s; }
-  .switch input:checked + span { background: var(--green); }
-  .switch input:checked + span::after { left: 18px; }
-  #logbox { background: #07080b; border: 1px solid var(--line); border-radius: var(--r); padding: 14px;
-            font: 12.5px/1.55 Consolas, "Cascadia Mono", monospace; height: calc(100vh - 220px);
-            overflow: auto; white-space: pre-wrap; color: #c6cbd8; }
-  #logbox .hr { color: var(--accent2); } #logbox .err { color: var(--red); } #logbox .good { color: var(--green); }
-  .mini-log { font: 12px Consolas, monospace; color: var(--muted); white-space: nowrap; overflow: hidden;
+  .switch span { flex-shrink: 0; width: 30px; height: 18px; border-radius: 99px; background: #262626; position: relative; transition: .18s; }
+  .switch span::after { content: ""; position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #8a8a8a;
+                        top: 2px; left: 2px; transition: .18s; }
+  .switch input:checked + span { background: var(--white); }
+  .switch input:checked + span::after { left: 14px; background: #000; }
+
+  /* ---------- activity log ---------- */
+  #logbox { background: #050505; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px;
+            font: 12px/1.65 var(--mono); height: calc(100vh - 210px); overflow: auto; white-space: pre-wrap; color: #9a9a9a; }
+  #logbox .hr { color: var(--white); margin-top: 8px; } #logbox .err { color: var(--white); text-decoration: underline wavy #666; }
+  #logbox .good { color: #d9d9d9; }
+  .mini-log { font: 11.5px var(--mono); color: var(--faint); white-space: nowrap; overflow: hidden;
               text-overflow: ellipsis; flex: 1; min-width: 0; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; margin-bottom: 22px; max-width: 1000px; }
-  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; }
-  .tile .k { color: var(--muted); font-size: 12.5px; }
-  .tile .v { font-size: 28px; font-weight: 700; letter-spacing: -.5px; margin-top: 2px; font-variant-numeric: tabular-nums; }
-  .tile .d { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
-  .up { color: var(--green); }
-  .chart-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; margin-bottom: 22px; max-width: 1000px; position: relative; }
-  .chart-card h3 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
-  .chart-card svg text { fill: var(--muted); font-size: 11px; }
-  .chart-tip { position: absolute; pointer-events: none; background: var(--panel2); border: 1px solid var(--line);
-               border-radius: 8px; padding: 6px 9px; font-size: 12.5px; display: none; white-space: nowrap; }
-  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* ---------- stats ---------- */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0; margin-bottom: 20px; max-width: 1040px;
+           border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .tile { padding: 18px 20px; border-right: 1px solid var(--line); }
+  .tile:last-child { border-right: 0; }
+  .tile .k { color: var(--muted); font-size: 12px; }
+  .tile .v { font-size: 30px; font-weight: 600; letter-spacing: -.03em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .tile .d { font-size: 12px; color: var(--faint); margin-top: 2px; }
+  .up { color: var(--white); }
+  .chart-card { border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin-bottom: 20px; max-width: 1040px; position: relative; }
+  .chart-card h3 { margin: 0 0 12px; font-size: 13px; font-weight: 500; color: var(--muted); }
+  .chart-card svg text { fill: var(--faint); font-size: 11px; font-family: var(--mono); }
+  .chart-tip { position: absolute; pointer-events: none; background: var(--white); color: #000; border-radius: 4px;
+               padding: 4px 8px; font-size: 12px; display: none; white-space: nowrap; font-weight: 500; }
+
   /* ---------- Ask Claude ---------- */
-  .ask-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
-  .chat-col { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r);
-              display: flex; flex-direction: column; height: calc(100vh - 200px); min-height: 420px; }
-  #chatBox { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-  .msg { max-width: 85%; padding: 9px 13px; border-radius: 14px; word-wrap: break-word; }
+  .ask-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+  .chat-col { border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
+              display: flex; flex-direction: column; height: calc(100vh - 196px); min-height: 420px; }
+  #chatBox { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .msg { max-width: 80%; padding: 9px 13px; border-radius: 10px; word-wrap: break-word; }
   .msg .txt { white-space: pre-wrap; }
-  .msg.user { align-self: flex-end; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff;
-              border-bottom-right-radius: 4px; }
-  .msg.claude { align-self: flex-start; background: var(--panel2); border-bottom-left-radius: 4px; }
-  .msg.system { align-self: center; background: none; color: var(--muted); font-size: 12.5px; padding: 2px; }
-  .msg .meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
-  .msg.user .meta { color: #ffe3dc; }
-  .msg .acts { margin-top: 7px; display: flex; flex-direction: column; gap: 4px; }
-  .msg .acts div { font-size: 12.5px; background: #0d0f1488; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
-  .msg .looks { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+  .msg.user { align-self: flex-end; background: var(--white); color: #000; border-bottom-right-radius: 3px; }
+  .msg.claude { align-self: flex-start; background: var(--panel2); border: 1px solid var(--line); border-bottom-left-radius: 3px; }
+  .msg.system { align-self: center; background: none; color: var(--faint); font-size: 12px; padding: 0; }
+  .msg .meta { font-size: 11px; color: var(--faint); margin-top: 5px; }
+  .msg.user .meta { color: #666; }
+  .msg .acts { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+  .msg .acts div { font-size: 12px; border: 1px solid var(--line2); border-radius: 5px; padding: 4px 8px; color: var(--text); }
+  .msg .acts div::before { content: "→ "; color: var(--muted); }
+  .msg .looks { font-size: 11.5px; color: var(--faint); margin-top: 6px; }
   .chat-empty { margin: auto; text-align: center; color: var(--muted); max-width: 340px; }
-  #chatStatus { padding: 0 16px; font-size: 12.5px; color: var(--blue); min-height: 18px; }
-  .chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 6px 12px 0; }
-  .chip { background: var(--panel2); border: 1px solid var(--line); border-radius: 99px; padding: 5px 11px;
-          font-size: 12.5px; color: var(--muted); cursor: pointer; }
-  .chip:hover { color: var(--text); border-color: var(--blue); }
-  .chat-in { display: flex; gap: 8px; padding: 12px; }
-  .chat-in textarea { flex: 1; resize: none; background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
-                      padding: 9px 12px; max-height: 140px; outline: none; }
-  .chat-in textarea:focus { border-color: var(--blue); }
-  .plan-col { display: flex; flex-direction: column; gap: 14px; }
-  .panel-box { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; }
-  .panel-box h4 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
-  .item { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  #chatStatus { padding: 0 18px; font-size: 12px; color: var(--muted); min-height: 18px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 6px 14px 0; }
+  .chip { background: transparent; border: 1px solid var(--line2); border-radius: 99px; padding: 4px 11px;
+          font-size: 12px; color: var(--muted); cursor: pointer; transition: .12s; }
+  .chip:hover { color: var(--text); border-color: var(--muted); }
+  .chat-in { display: flex; gap: 8px; padding: 12px 14px 14px; border-top: 1px solid var(--line); margin-top: 8px; }
+  .chat-in textarea { flex: 1; resize: none; padding: 7px 10px; max-height: 140px; min-height: 32px; }
+  .plan-col { display: flex; flex-direction: column; gap: 12px; }
+  .panel-box { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .panel-box h4 { margin: 0 0 6px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); font-weight: 500; }
+  .item { display: flex; gap: 8px; align-items: flex-start; padding: 9px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
   .item:first-of-type { border-top: 0; }
   .item .what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .item .when { font-size: 11.5px; color: var(--blue); }
-  .item .x { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 15px; padding: 0 2px; }
-  .item .x:hover { color: var(--red); }
-  .none { color: var(--muted); font-size: 12.5px; }
+  .item .kind { font: 500 10.5px var(--mono); color: var(--muted); border: 1px solid var(--line2); border-radius: 3px; padding: 0 4px; margin-right: 6px; text-transform: uppercase; }
+  .item .when { font-size: 11.5px; color: var(--muted); margin-top: 2px; font-family: var(--mono); }
+  .item .when.live { color: var(--white); }
+  .item .x { background: none; border: 0; color: var(--faint); cursor: pointer; padding: 2px; border-radius: 4px; line-height: 0; }
+  .item .x:hover { color: var(--white); background: var(--hover); }
+  .none { color: var(--faint); font-size: 12px; }
 
-  /* ---------- phone layout ---------- */
+  /* ---------- phone ---------- */
   @media (max-width: 760px) {
     header { height: auto; flex-wrap: wrap; padding: 10px 12px; gap: 8px; }
-    .logo { font-size: 16px; }
+    .logo { margin-right: auto; }
+    .pill { max-width: none; order: 5; flex: 1 1 55%; min-width: 0; height: 32px; }
+    #runBtn { order: 6; flex: 0 0 auto; }
+    input[type=text], input[type=number], select { height: 38px; }
     .mini-log, header .switch, #autoMin, .autoLbl, #stopBtn:disabled { display: none; }
-    header .btn { padding: 7px 10px; font-size: 13px; }
-    #runBtn { flex: 1; }
     main { grid-template-columns: 1fr; }
-    nav { position: sticky; top: 0; height: auto; flex-direction: row; overflow-x: auto; padding: 8px;
-          border-right: 0; border-bottom: 1px solid var(--line); background: var(--bg); z-index: 4; gap: 4px; }
-    nav a { white-space: nowrap; padding: 7px 11px; gap: 6px; }
-    nav .sep { display: none; }
-    nav .side-card { display: none; }
-    section { padding: 16px 12px; }
+    nav { position: sticky; top: 0; height: auto; flex-direction: row; overflow-x: auto; padding: 8px 10px;
+          border-right: 0; border-bottom: 1px solid var(--line); background: var(--bg); z-index: 4; gap: 2px; scrollbar-width: none; }
+    nav::-webkit-scrollbar { display: none; }
+    nav a { white-space: nowrap; gap: 8px; flex-shrink: 0; }
+    nav .sep, nav .side-card { display: none; }
+    section { padding: 18px 14px 40px; }
     h2 { font-size: 18px; }
     .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .card .body { padding: 8px; gap: 6px; }
     .card textarea { min-height: 44px; }
-    .actions { flex-direction: column; }
-    .bar { gap: 8px; }
+    .actions { grid-template-columns: 1fr; }
     .bar .btn { flex: 1 1 auto; }
-    .tiles { grid-template-columns: repeat(2, 1fr); gap: 10px; }
-    .tile .v { font-size: 22px; }
-    table { display: block; overflow-x: auto; white-space: nowrap; }
+    .tiles { grid-template-columns: 1fr 1fr; }
+    .tile { border-bottom: 1px solid var(--line); }
+    .tile .v { font-size: 24px; }
+    .table-wrap { overflow-x: auto; } table { white-space: nowrap; }
     .form { grid-template-columns: 1fr; }
-    #logbox { height: calc(100vh - 260px); font-size: 11.5px; }
+    #logbox { height: calc(100vh - 250px); font-size: 11px; }
     #ytMobile { display: flex !important; }
     .ask-wrap { grid-template-columns: 1fr; }
     .chat-col { height: calc(100vh - 230px); min-height: 380px; }
     .msg { max-width: 92%; }
-    .chat-in textarea { font-size: 16px; } /* stops iOS zooming in on focus */
+    input, textarea, select { font-size: 16px !important; } /* stops iOS zooming on focus */
   }
-  #ytMobile { display: none; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted);
-              padding: 8px 12px; border-bottom: 1px solid var(--line); }
-  .toast { position: fixed; bottom: 22px; right: 22px; background: var(--panel2); border: 1px solid var(--line);
-           padding: 11px 16px; border-radius: 10px; opacity: 0; transform: translateY(10px); transition: .25s; z-index: 50; }
+  #ytMobile { display: none; align-items: center; gap: 8px; font-size: 12px; color: var(--muted);
+              padding: 8px 14px; border-bottom: 1px solid var(--line); }
+  #ytMobile b { color: var(--text); font-weight: 500; }
+  .toast { position: fixed; bottom: 20px; right: 20px; background: var(--white); color: #000; font-weight: 500;
+           padding: 9px 14px; border-radius: 6px; opacity: 0; transform: translateY(6px); transition: .2s; z-index: 50; font-size: 13px;
+           box-shadow: 0 8px 30px rgba(0,0,0,.6); }
   .toast.show { opacity: 1; transform: none; }
-  .modal-bg { position: fixed; inset: 0; background: #000a; display: none; place-items: center; z-index: 40; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.7); backdrop-filter: blur(3px); display: none; place-items: center; z-index: 40; }
   .modal-bg.show { display: grid; }
-  .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; width: min(520px, 92vw); }
-  .modal h3 { margin: 0 0 14px; }
-  .modal .row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .modal { background: var(--panel); border: 1px solid var(--line2); border-radius: 10px; padding: 22px; width: min(480px, 92vw); }
+  .modal h3 { margin: 0 0 16px; font-size: 15px; font-weight: 600; }
+  .modal .row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .modal .row > label:not(.switch) { font-size: 12px; color: var(--muted); }
   .modal input[type=text] { width: 100%; }
-  .checklist div { padding: 7px 0; display: flex; gap: 10px; align-items: center; }
+  .checklist div { padding: 5px 0; display: flex; gap: 9px; align-items: center; }
+  .checklist b { color: var(--text); font-weight: 500; }
 </style>
 </head>
 <body>
 <header>
-  <div class="logo"><i>✂</i> Clipper Studio</div>
+  <div class="logo"><i></i><b>Clipper</b><span>Studio</span></div>
   <span class="pill"><span class="dot" id="jobDot"></span><span id="jobText">Idle</span></span>
   <span class="mini-log" id="miniLog"></span>
   <label class="switch" title="Check all streamers automatically">
-    <input type="checkbox" id="autoToggle"><span></span> Auto every
+    <input type="checkbox" id="autoToggle"><span></span> Auto
   </label>
-  <input type="number" id="autoMin" value="60" min="10" style="width:70px"> <span class="autoLbl">min</span>
-  <button class="btn" id="stopBtn" disabled>■ Stop</button>
-  <button class="btn" onclick="openClipModal()">＋ Clip a VOD</button>
-  <button class="btn primary" id="runBtn" onclick="runAll()">▶ Check streamers now</button>
+  <input type="number" id="autoMin" value="60" min="10" title="Minutes between automatic checks"> <span class="autoLbl">min</span>
+  <button class="btn" id="stopBtn" disabled>Stop</button>
+  <button class="btn" onclick="openClipModal()">Clip a VOD</button>
+  <button class="btn primary" id="runBtn" onclick="runAll()">Check streamers</button>
 </header>
 
 <main>
   <nav>
     <a data-tab="review" class="active">Review queue <span class="count" id="cReview"></span></a>
-    <a data-tab="ask">✦ Ask Claude <span class="count" id="cAsk" style="background:var(--blue)"></span></a>
-    <a data-tab="posted">Posted <span class="count" id="cPosted" style="background:var(--panel2)"></span></a>
+    <a data-tab="ask">Ask Claude <span class="count" id="cAsk"></span></a>
+    <a data-tab="posted">Posted <span class="count" id="cPosted"></span></a>
     <a data-tab="stats">Channel stats</a>
     <a data-tab="streamers">Streamers</a>
     <a data-tab="settings">Settings</a>
@@ -234,8 +291,8 @@
       <h2>Review queue</h2>
       <p class="sub">Clips Claude picked. Edit titles, approve the good ones, then post. Unapproved clips never go up.</p>
       <div class="bar">
-        <button class="btn primary" id="postBtn" onclick="uploadApproved()">⬆ Post approved clips</button>
-        <button class="btn" onclick="approveAll()">✓ Approve all new</button>
+        <button class="btn primary" id="postBtn" onclick="uploadApproved()">Post approved</button>
+        <button class="btn" onclick="approveAll()">Approve all new</button>
         <select id="filter" onchange="renderReview()">
           <option value="active">New + approved</option>
           <option value="new">New only</option>
@@ -243,7 +300,7 @@
           <option value="rejected">Rejected</option>
           <option value="all">All</option>
         </select>
-        <span class="sub" style="margin:0" id="quotaNote"></span>
+        <span class="spacer"></span><span class="sub" style="margin:0" id="quotaNote"></span>
       </div>
       <div class="grid" id="reviewGrid"></div>
     </section>
@@ -263,7 +320,7 @@
             <button class="chip">What's scheduled?</button>
           </div>
           <form class="chat-in" onsubmit="sendAsk(event)">
-            <textarea id="askInput" rows="1" placeholder="e.g. find Kai Cenat's latest stream and clip it tonight"></textarea>
+            <textarea id="askInput" rows="1" placeholder="Ask Claude to find, clip or schedule streams"></textarea>
             <button class="btn primary" id="askBtn">Send</button>
           </form>
         </div>
@@ -285,15 +342,15 @@
     <section id="posted">
       <h2>Posted</h2>
       <p class="sub">Shorts uploaded to your channel.</p>
-      <table><thead><tr><th>Title</th><th>Streamer</th><th>Score</th><th>Link</th></tr></thead>
-        <tbody id="postedBody"></tbody></table>
+      <div class="table-wrap"><table><thead><tr><th>Title</th><th>Streamer</th><th class="num">Score</th><th>Link</th></tr></thead>
+        <tbody id="postedBody"></tbody></table></div>
     </section>
 
     <!-- STATS -->
     <section id="stats">
       <h2>Channel stats</h2>
       <p class="sub" id="statsSub">Saved automatically once a day while the dashboard is running.</p>
-      <div class="bar"><button class="btn" id="statsBtn" onclick="refreshStats()">↻ Refresh now</button></div>
+      <div class="bar"><button class="btn" id="statsBtn" onclick="refreshStats()">Refresh</button></div>
       <div id="statsBody"></div>
     </section>
 
@@ -301,13 +358,13 @@
     <section id="streamers">
       <h2>Streamers</h2>
       <p class="sub">Channels to watch for new VODs. Only add streamers who allow clipping.</p>
-      <table>
+      <div class="table-wrap"><table>
         <thead><tr><th style="width:18%">Name</th><th>VOD page URL (Twitch / Kick / YouTube)</th>
           <th style="width:20%">Credit line</th><th style="width:90px">VODs/check</th><th style="width:60px"></th></tr></thead>
         <tbody id="streamerBody"></tbody>
-      </table>
+      </table></div>
       <div class="bar" style="margin-top:14px">
-        <button class="btn" onclick="addStreamer()">＋ Add streamer</button>
+        <button class="btn" onclick="addStreamer()">Add streamer</button>
         <button class="btn primary" onclick="saveConfig()">Save</button>
       </div>
     </section>
@@ -410,7 +467,7 @@ async function poll() {
     $("#runBtn").disabled = s.running; $("#stopBtn").disabled = !s.running;
     $("#dYt").className = "dot " + (s.youtube_connected ? "ok" : "warn");
     $("#tYt").innerHTML = s.yt_signing_in ? "Waiting for Google sign-in…" :
-      s.channel ? `Posting to: <b style="color:var(--text)">${esc(s.channel.title)}</b>` :
+      s.channel ? `Posting to <b>${esc(s.channel.title)}</b>` :
       s.youtube_connected ? "YouTube connected" :
       s.has_client_secret ? "YouTube not connected" : "client_secret.json missing";
     $("#dYtM").className = $("#dYt").className; $("#tYtM").innerHTML = $("#tYt").innerHTML;
@@ -427,7 +484,7 @@ async function poll() {
     else if (busy && ++pollN % 5 === 0) loadClips();   // ~every 10s, updates cards in place
     wasRunning = busy; wasUploading = s.uploading;
     $("#postBtn").disabled = s.uploading;
-    $("#postBtn").textContent = s.uploading ? "⏳ Posting…" : "⬆ Post approved clips";
+    $("#postBtn").textContent = s.uploading ? "Posting…" : "Post approved";
   } catch (e) { $("#jobText").textContent = "Dashboard offline"; }
 }
 const fmt = t => t >= 3600 ? `${Math.floor(t/3600)}h ${Math.floor(t%3600/60)}m` : `${Math.floor(t/60)}m ${t%60}s`;
@@ -467,14 +524,14 @@ function renderReview() {
                  : `<div class="missing">file missing</div>`}
       <div class="body">
         <div class="meta">
-          ${c.score != null ? `<span class="score" style="background:${scoreColor(c.score)}">${c.score}/10</span>` : ""}
-          <span class="tag">${esc(c.streamer || "")}</span><span>${c.length ? c.length + "s" : ""}</span>
+          ${c.score != null ? `<span class="score ${c.score >= 8 ? "hi" : ""}">${c.score}/10</span>` : ""}
+          <span class="tag">${esc(c.streamer || "")}</span><span class="len">${c.length ? c.length + "s" : ""}</span>
         </div>
         <input class="title" type="text" value="${esc(c.title)}" maxlength="100" onchange="edit(this,'title')">
         <textarea onchange="edit(this,'description')">${esc(c.description)}</textarea>
         <div class="actions">
-          <button class="btn sm ok ${c.review === "approved" ? "on" : ""}" onclick="setReview(this,'approved')">✓ Approve</button>
-          <button class="btn sm no ${c.review === "rejected" ? "on" : ""}" onclick="setReview(this,'rejected')">✕ Reject</button>
+          <button class="btn sm ok ${c.review === "approved" ? "on" : ""}" onclick="setReview(this,'approved')">Approve</button>
+          <button class="btn sm no ${c.review === "rejected" ? "on" : ""}" onclick="setReview(this,'rejected')">Reject</button>
         </div>
       </div>
     </div>`).join("");
@@ -523,8 +580,8 @@ async function uploadApproved() {
 }
 function renderPosted() {
   $("#postedBody").innerHTML = clipsData.uploaded.length ? clipsData.uploaded.map(u => `
-    <tr><td>${esc(u.title)}</td><td>${esc(u.streamer || "")}</td><td>${u.score ?? ""}</td>
-    <td><a class="link" target="_blank" href="https://youtube.com/shorts/${esc(u.video_id)}">youtube.com/shorts/${esc(u.video_id)}</a></td></tr>`).join("")
+    <tr><td>${esc(u.title)}</td><td>${esc(u.streamer || "")}</td><td class="num">${u.score ?? ""}</td>
+    <td style="white-space:nowrap"><a class="link" target="_blank" href="https://youtube.com/shorts/${esc(u.video_id)}">Watch ↗</a></td></tr>`).join("")
     : `<tr><td colspan="4" style="color:var(--muted)">Nothing posted yet.</td></tr>`;
 }
 
@@ -557,7 +614,7 @@ const delta = x => x == null ? `<span>no data from 24h ago yet</span>` :
 async function loadStats() {
   const s = await api("/api/stats");
   $("#statsBtn").disabled = s.busy;
-  $("#statsBtn").textContent = s.busy ? "Refreshing…" : "↻ Refresh now";
+  $("#statsBtn").textContent = s.busy ? "Refreshing…" : "Refresh";
   if (!s.has_data) {
     $("#statsBody").innerHTML = `<div class="empty">${s.error ? "Couldn't load stats: " + esc(s.error)
       : "No stats yet. Connect YouTube, then click Refresh now."}</div>`;
@@ -574,7 +631,7 @@ async function loadStats() {
   // daily views gained, computed from consecutive daily totals
   const gained = s.daily.slice(1).map((d, i) => ({date: d.date, views: Math.max(0, d.views - s.daily[i].views)}));
   const chart = gained.length ? `<div class="chart-card"><h3>Views gained per day (all Shorts)</h3>${barChart(gained)}<div class="chart-tip" id="tip"></div></div>`
-    : `<div class="chart-card"><h3>Views gained per day (all Shorts)</h3><div style="color:var(--muted);font-size:13px">The chart appears after the second daily snapshot (tomorrow).</div></div>`;
+    : `<div class="chart-card"><h3>Views gained per day (all Shorts)</h3><div style="color:var(--faint);font-size:12.5px">The chart appears after the second daily snapshot (tomorrow).</div></div>`;
   const rows = s.videos.map(v => `<tr>
       <td><a class="link" target="_blank" href="https://youtube.com/shorts/${esc(v.id)}">${esc(v.title)}</a></td>
       <td>${v.published ? new Date(v.published).toLocaleDateString() : ""}</td>
@@ -583,9 +640,9 @@ async function loadStats() {
       <td class="num">${n(v.likes)}</td><td class="num">${n(v.comments)}</td>
       <td class="num">${v.like_rate}%</td></tr>`).join("");
   $("#statsBody").innerHTML = tiles + chart + `
-    <table style="max-width:1000px"><thead><tr><th>Short</th><th>Posted</th><th class="num">Views</th>
+    <div class="table-wrap"><table><thead><tr><th>Short</th><th>Posted</th><th class="num">Views</th>
       <th class="num">Views 24h</th><th class="num">Likes</th><th class="num">Comments</th><th class="num">Like rate</th></tr></thead>
-      <tbody>${rows}</tbody></table>`;
+      <tbody>${rows}</tbody></table></div>`;
   if (gained.length) wireTips();
 }
 function barChart(data) {
@@ -601,7 +658,7 @@ function barChart(data) {
     const path = h ? `M${x},${H-B} V${y(d.views)+r} Q${x},${y(d.views)} ${x+r},${y(d.views)} H${x+bw-r} Q${x+bw},${y(d.views)} ${x+bw},${y(d.views)+r} V${H-B} Z` : "";
     const label = data.length <= 14 || i % Math.ceil(data.length / 14) === 0
       ? `<text x="${x+bw/2}" y="${H-6}" text-anchor="middle">${d.date.slice(5)}</text>` : "";
-    return `<path d="${path}" fill="#5b9dff"/>${label}
+    return `<path d="${path}" fill="#e5e5e5"/>${label}
       <rect x="${L + i*slot}" y="${T}" width="${slot}" height="${H-T-B}" fill="transparent" data-tip="${d.date}: +${n(d.views)} views"/>`;
   }).join("");
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Views gained per day">${grid}${bars}</svg>`;
@@ -631,7 +688,7 @@ function renderStreamers() {
       <td><input type="text" value="${esc(s.url)}" onchange="cfg.streamers[${i}].url=this.value"></td>
       <td><input type="text" value="${esc(s.credit)}" onchange="cfg.streamers[${i}].credit=this.value"></td>
       <td><input type="number" min="1" value="${s.vods_per_check ?? 1}" onchange="cfg.streamers[${i}].vods_per_check=+this.value"></td>
-      <td><button class="btn sm danger" onclick="cfg.streamers.splice(${i},1);renderStreamers()">✕</button></td>
+      <td><button class="btn sm danger" onclick="cfg.streamers.splice(${i},1);renderStreamers()">Remove</button></td>
     </tr>`).join("") || `<tr><td colspan="5" style="color:var(--muted)">No streamers yet.</td></tr>`;
 }
 function addStreamer() { (cfg.streamers ||= []).push({name: "", url: "", credit: "", vods_per_check: 1}); renderStreamers(); }
@@ -667,9 +724,9 @@ async function loadAsk() {
   if (askData.chat.length !== chatLen) {
     box.innerHTML = askData.chat.length ? askData.chat.map(m => `
       <div class="msg ${m.role}"><div class="txt">${esc(m.text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "$1")}</div>
-        ${(m.actions || []).length ? `<div class="acts">${m.actions.map(a => `<div>✓ ${esc(a)}</div>`).join("")}</div>` : ""}
+        ${(m.actions || []).length ? `<div class="acts">${m.actions.map(a => `<div>${esc(a)}</div>`).join("")}</div>` : ""}
         ${(m.lookups || []).length ? `<div class="looks">Looked up: ${m.lookups.map(esc).join(" · ")}</div>` : ""}
-        ${m.role !== "system" ? `<div class="meta">${m.source === "schedule" ? "⏰ on its own · " : ""}${esc(m.time.slice(11))}</div>` : ""}
+        ${m.role !== "system" ? `<div class="meta">${m.source === "schedule" ? "Scheduled · " : ""}${esc(m.time.slice(11))}</div>` : ""}
       </div>`).join("")
       : `<div class="chat-empty">Ask Claude to find streams to clip.<br>It can also set up schedules so new streams get clipped without you asking.</div>`;
     if (atBottom || chatLen === -1 || askData.chat.at(-1)?.role === "user") box.scrollTop = 1e9;
@@ -679,15 +736,15 @@ async function loadAsk() {
   $("#askBtn").disabled = askData.busy;
   $("#chips").style.display = askData.chat.length ? "none" : "";
   $("#schedList").innerHTML = askData.schedules.length ? askData.schedules.map(s => `
-    <div class="item"><div class="what">${s.task === "scout" ? "🔎" : "✂️"} ${esc(s.note || s.prompt || s.url)}
+    <div class="item"><div class="what"><span class="kind">${s.task === "scout" ? "scout" : "clip"}</span>${esc(s.note || s.prompt || s.url)}
       <div class="when">${s.repeat === "daily" ? "Daily " + esc(s.time) + " · next " : "Once · "}${esc(s.next_h)}</div></div>
-      <button class="x" title="Delete" onclick="delSched('${s.id}')">✕</button></div>`).join("")
+      <button class="x" title="Delete" onclick="delSched('${s.id}')"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>`).join("")
     : `<div class="none">Nothing scheduled yet.</div>`;
   const q = askData.queue.map((j, i) => `
     <div class="item"><div class="what">${esc(j.title)}<div class="when">waiting</div></div>
-      <button class="x" title="Remove" onclick="delQueue(${i})">✕</button></div>`).join("");
+      <button class="x" title="Remove" onclick="delQueue(${i})"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>`).join("");
   $("#queueList").innerHTML = (askData.clipping_now ? `<div class="item"><div class="what">${esc(askData.clipping_now)}
-      <div class="when" style="color:var(--green)">clipping now</div></div></div>` : "") + (q || (askData.clipping_now ? "" : `<div class="none">Queue is empty.</div>`));
+      <div class="when live">Clipping now</div></div></div>` : "") + (q || (askData.clipping_now ? "" : `<div class="none">Queue is empty.</div>`));
   $("#cAsk").textContent = askData.schedules.length || "";
 }
 async function sendAsk(e) {
