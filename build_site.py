@@ -23,7 +23,7 @@ def load_videos() -> tuple[str, list[dict]]:
     snap = data["snapshots"][-1]
     vids = []
     for vid, meta in data["videos"].items():
-        if meta.get("privacy") != "public":
+        if meta.get("privacy") != "public" or vid not in snap["videos"]:  # current channel only
             continue
         n = snap["videos"].get(vid, {})
         vids.append({"id": vid, **meta, "views": n.get("views", 0), "likes": n.get("likes", 0)})

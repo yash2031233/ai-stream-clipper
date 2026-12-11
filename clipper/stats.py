@@ -84,6 +84,8 @@ def summary() -> dict:
     snaps = data["snapshots"]
     if not snaps:
         return {"has_data": False}
+    # only compare snapshots of the channel you're posting to now (after a channel switch)
+    snaps = [s for s in snaps if s["channel"]["title"] == snaps[-1]["channel"]["title"]]
     cur = snaps[-1]
     # baseline = newest snapshot at least ~20h older than the current one
     t_cur = datetime.fromisoformat(cur["time"])

@@ -19,3 +19,6 @@ __pycache__/
 schedules.json
 queue.json
 chat.json
+repost_queue.json
+uploads_log.json
+branding/

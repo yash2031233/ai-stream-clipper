@@ -23,10 +23,43 @@ WORK = Path("work")
 STATE = Path("state.json")
 
 
+REPOST_QUEUE = Path("repost_queue.json")   # clips to (re)post, e.g. to a new channel
+UPLOADS_LOG = Path("uploads_log.json")     # append-only record of reposts
+
+
+def _read(p: Path, default):
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else default
+
+
 def load_state() -> dict:
-    if STATE.exists():
-        return json.loads(STATE.read_text(encoding="utf-8"))
-    return {"done_vods": [], "pending_uploads": []}
+    state = _read(STATE, {"done_vods": [], "pending_uploads": []})
+    # fold in reposts done by a separate process, so a long clip job can't lose them
+    have = {u.get("video_id") for u in state.setdefault("uploaded", [])}
+    state["uploaded"] += [e for e in _read(UPLOADS_LOG, []) if e["video_id"] not in have]
+    return state
+
+
+def repost(n: int, cfg: dict) -> None:
+    """Upload the next n clips from repost_queue.json without touching state.json."""
+    from clipper.upload import connected_channel, upload
+    queue = _read(REPOST_QUEUE, [])
+    ch = (connected_channel() or {}).get("title", "?")
+    for item in list(queue)[:n]:
+        print(f"reposting to {ch}: {item['title']}")
+        try:
+            vid = upload(Path(item["file"]), item["title"], item["description"], item["tags"], cfg)
+        except Exception as e:
+            if "quotaExceeded" in str(e) or "uploadLimitExceeded" in str(e):
+                print("  YouTube quota hit - the rest will go next time.")
+                return
+            raise
+        print(f"  -> https://youtube.com/shorts/{vid}")
+        queue.remove(item)
+        REPOST_QUEUE.write_text(json.dumps(queue, indent=2), encoding="utf-8")
+        log = _read(UPLOADS_LOG, [])
+        log.append({**item, "video_id": vid, "channel": ch})
+        UPLOADS_LOG.write_text(json.dumps(log, indent=2), encoding="utf-8")
+    print(f"{len(queue)} left in the repost queue")
 
 
 def save_state(state: dict) -> None:
@@ -138,6 +171,9 @@ def run_once(cfg: dict, args) -> None:
         snapshot()
         print_report()
         return
+    if args.repost:
+        repost(args.repost, cfg)
+        return
     state = load_state()
     if args.upload_only:
         upload_pending(cfg, state)
@@ -168,6 +204,8 @@ def main() -> None:
     p.add_argument("--no-upload", action="store_true")
     p.add_argument("--upload-only", action="store_true",
                    help="skip clipping, just upload queued clips")
+    p.add_argument("--repost", type=int, default=0,
+                   help="upload the next N clips from repost_queue.json")
     p.add_argument("--stats", action="store_true",
                    help="save today's YouTube stats snapshot and print a report")
     args = p.parse_args()
