@@ -1,0 +1,11 @@
+yt-dlp
+faster-whisper
+numpy
+pyyaml
+google-api-python-client
+google-auth-oauthlib
+google-auth-httplib2
+flask
+# GPU transcription (NVIDIA only; harmless otherwise)
+nvidia-cublas-cu12
+nvidia-cudnn-cu12>=9,<10

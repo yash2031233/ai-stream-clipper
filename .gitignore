@@ -1,0 +1,18 @@
+# --- secrets: never commit ---
+client_secret*.json
+token.json
+
+# --- your private data ---
+channel.json
+state.json
+reviews.json
+stats.json
+stats_log.txt
+
+# --- downloaded streams and cut clips (huge) ---
+work/
+
+# --- python ---
+__pycache__/
+*.pyc
+.venv/

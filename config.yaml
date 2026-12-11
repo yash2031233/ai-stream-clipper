@@ -1,0 +1,38 @@
+# ---- Streamers to clip ----
+# Only add streamers who allow clipping/reuploads (many have public clipping
+# programs). Reuploading someone's stream without permission gets channels
+# copyright-struck and demonetized.
+streamers:
+  - name: ExampleStreamer
+    # Any URL yt-dlp understands: a Twitch "videos" page, a Kick channel,
+    # a YouTube channel's /streams tab, or a single VOD URL.
+    url: https://www.twitch.tv/examplestreamer/videos?filter=archives&sort=time
+    credit: "twitch.tv/examplestreamer"   # goes in every description
+    vods_per_check: 1                      # newest N VODs to look at each run
+
+# ---- Clipping ----
+clips_per_vod: 5          # how many shorts to make from each stream
+min_clip_seconds: 20
+max_clip_seconds: 59      # keep <= 60 to be safe as a Short
+whisper_model: small      # tiny / base / small / medium / large-v3 (bigger = better, slower)
+whisper_device: auto
+whisper_language: en      # auto / cpu / cuda
+chunk_minutes: 40         # transcript is sent to Claude in windows this long
+
+# ---- Claude (runs through your Claude subscription via the Claude Code CLI) ----
+claude_cmd: claude        # path to the Claude Code CLI if it's not on PATH
+claude_model: ""          # blank = CLI default; or e.g. "opus", "sonnet"
+
+# ---- Video style ----
+vertical: true            # 9:16 with blurred background
+captions: true            # burned-in word-by-word captions
+caption_font: Arial Black
+caption_size: 90
+
+# ---- YouTube ----
+upload: true
+require_approval: true    # clips wait for you to approve them in the UI before posting
+privacy: public           # public / unlisted / private
+category_id: "20"         # 20 = Gaming, 24 = Entertainment
+default_tags: [shorts, clips, streamer, highlights]
+max_uploads_per_run: 6    # YouTube's default API quota is ~6 uploads/day

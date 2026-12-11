@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clipper Studio</title>
+<style>
+  :root {
+    --bg: #0d0f14; --panel: #151821; --panel2: #1c2030; --line: #262b3b;
+    --text: #e8eaf0; --muted: #8a90a2; --accent: #ff4d6d; --accent2: #ff8a5b;
+    --green: #35d07f; --yellow: #f5c84c; --red: #ff5c5c; --blue: #5b9dff;
+    --r: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px;
+           border-bottom: 1px solid var(--line); background: var(--panel);
+           position: sticky; top: 0; z-index: 5; height: 60px; }
+  .logo { font-weight: 800; font-size: 18px; letter-spacing: -.3px; display: flex; align-items: center; gap: 8px; }
+  .logo i { width: 26px; height: 26px; border-radius: 7px; display: inline-grid; place-items: center;
+            background: linear-gradient(135deg, var(--accent), var(--accent2)); font-style: normal; font-size: 13px; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 99px;
+          background: var(--panel2); border: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--green); box-shadow: 0 0 0 4px #35d07f22; animation: pulse 1.4s infinite; }
+  .dot.ok { background: var(--green); } .dot.warn { background: var(--yellow); }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 7px #35d07f00; } }
+  .spacer { flex: 1; }
+  .btn { border: 1px solid var(--line); background: var(--panel2); padding: 8px 14px; border-radius: 9px;
+         cursor: pointer; white-space: nowrap; transition: .15s; }
+  .btn:hover { border-color: #3a4157; background: #23283a; }
+  .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); border: 0; font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.danger { color: var(--red); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.sm { padding: 5px 10px; font-size: 12.5px; }
+  main { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 60px); }
+  nav { border-right: 1px solid var(--line); padding: 16px 10px; display: flex; flex-direction: column; gap: 2px;
+        position: sticky; top: 60px; height: calc(100vh - 60px); }
+  nav a { padding: 9px 12px; border-radius: 9px; color: var(--muted); cursor: pointer; display: flex;
+          justify-content: space-between; user-select: none; }
+  nav a:hover { background: var(--panel); color: var(--text); }
+  nav a.active { background: var(--panel2); color: var(--text); }
+  nav .count { background: var(--accent); color: #fff; border-radius: 99px; padding: 0 7px; font-size: 11.5px; font-weight: 600; }
+  nav .count:empty { display: none; }
+  nav .sep { height: 1px; background: var(--line); margin: 12px 6px; }
+  nav .side-card { margin-top: auto; padding: 12px; border: 1px solid var(--line); border-radius: var(--r);
+                   background: var(--panel); font-size: 12.5px; color: var(--muted); }
+  section { padding: 24px 28px; display: none; }
+  section.active { display: block; }
+  h2 { margin: 0 0 4px; font-size: 20px; } .sub { color: var(--muted); margin: 0 0 20px; }
+  .bar { display: flex; gap: 10px; align-items: center; margin-bottom: 18px; flex-wrap: wrap; }
+  input[type=text], input[type=number], select, textarea {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 8px 11px; outline: none; }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 230px)); gap: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden;
+          display: flex; flex-direction: column; }
+  .card.approved { border-color: #35d07f66; } .card.rejected { opacity: .45; }
+  .card video { width: 100%; aspect-ratio: 9/16; background: #000; display: block; object-fit: cover; }
+  .card .missing { aspect-ratio: 9/16; display: grid; place-items: center; color: var(--muted); background: #000; }
+  .card .body { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .card textarea { resize: vertical; min-height: 54px; font-size: 12.5px; width: 100%; }
+  .card input.title { width: 100%; font-weight: 600; }
+  .meta { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); align-items: center; }
+  .tag { background: var(--panel2); border-radius: 6px; padding: 2px 7px; }
+  .score { font-weight: 700; color: #fff; border-radius: 6px; padding: 2px 7px; }
+  .actions { display: flex; gap: 6px; }
+  .actions .btn { flex: 1; }
+  .btn.ok.on { background: var(--green); color: #06140c; border-color: var(--green); font-weight: 600; }
+  .btn.no.on { background: var(--red); color: #1a0505; border-color: var(--red); font-weight: 600; }
+  .empty { border: 1px dashed var(--line); border-radius: var(--r); padding: 50px; text-align: center; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 500; font-size: 12.5px; }
+  td input { width: 100%; }
+  a.link { color: var(--blue); text-decoration: none; } a.link:hover { text-decoration: underline; }
+  .form { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; max-width: 1000px; }
+  .field { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; }
+  .field label { display: block; font-weight: 600; margin-bottom: 4px; }
+  .field .hint { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+  .field input, .field select { width: 100%; }
+  .switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+  .field label.switch { display: inline-flex; font-weight: 400; margin: 0; }
+  .switch input { display: none; }
+  .switch span { flex-shrink: 0; }
+  .switch span { width: 36px; height: 20px; border-radius: 99px; background: var(--line); position: relative; transition: .2s; }
+  .switch span::after { content: ""; position: absolute; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+                        top: 2px; left: 2px; transition: .2s; }
+  .switch input:checked + span { background: var(--green); }
+  .switch input:checked + span::after { left: 18px; }
+  #logbox { background: #07080b; border: 1px solid var(--line); border-radius: var(--r); padding: 14px;
+            font: 12.5px/1.55 Consolas, "Cascadia Mono", monospace; height: calc(100vh - 220px);
+            overflow: auto; white-space: pre-wrap; color: #c6cbd8; }
+  #logbox .hr { color: var(--accent2); } #logbox .err { color: var(--red); } #logbox .good { color: var(--green); }
+  .mini-log { font: 12px Consolas, monospace; color: var(--muted); white-space: nowrap; overflow: hidden;
+              text-overflow: ellipsis; flex: 1; min-width: 0; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; margin-bottom: 22px; max-width: 1000px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; }
+  .tile .k { color: var(--muted); font-size: 12.5px; }
+  .tile .v { font-size: 28px; font-weight: 700; letter-spacing: -.5px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .tile .d { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .up { color: var(--green); }
+  .chart-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; margin-bottom: 22px; max-width: 1000px; position: relative; }
+  .chart-card h3 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+  .chart-card svg text { fill: var(--muted); font-size: 11px; }
+  .chart-tip { position: absolute; pointer-events: none; background: var(--panel2); border: 1px solid var(--line);
+               border-radius: 8px; padding: 6px 9px; font-size: 12.5px; display: none; white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .toast { position: fixed; bottom: 22px; right: 22px; background: var(--panel2); border: 1px solid var(--line);
+           padding: 11px 16px; border-radius: 10px; opacity: 0; transform: translateY(10px); transition: .25s; z-index: 50; }
+  .toast.show { opacity: 1; transform: none; }
+  .modal-bg { position: fixed; inset: 0; background: #000a; display: none; place-items: center; z-index: 40; }
+  .modal-bg.show { display: grid; }
+  .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; width: min(520px, 92vw); }
+  .modal h3 { margin: 0 0 14px; }
+  .modal .row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .modal input[type=text] { width: 100%; }
+  .checklist div { padding: 7px 0; display: flex; gap: 10px; align-items: center; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><i>✂</i> Clipper Studio</div>
+  <span class="pill"><span class="dot" id="jobDot"></span><span id="jobText">Idle</span></span>
+  <span class="mini-log" id="miniLog"></span>
+  <label class="switch" title="Check all streamers automatically">
+    <input type="checkbox" id="autoToggle"><span></span> Auto every
+  </label>
+  <input type="number" id="autoMin" value="60" min="10" style="width:70px"> min
+  <button class="btn" id="stopBtn" disabled>■ Stop</button>
+  <button class="btn" onclick="openClipModal()">＋ Clip a VOD</button>
+  <button class="btn primary" id="runBtn" onclick="runAll()">▶ Check streamers now</button>
+</header>
+
+<main>
+  <nav>
+    <a data-tab="review" class="active">Review queue <span class="count" id="cReview"></span></a>
+    <a data-tab="posted">Posted <span class="count" id="cPosted" style="background:var(--panel2)"></span></a>
+    <a data-tab="stats">Channel stats</a>
+    <a data-tab="streamers">Streamers</a>
+    <a data-tab="settings">Settings</a>
+    <a data-tab="logs">Activity log</a>
+    <div class="sep"></div>
+    <div class="side-card">
+      <div class="checklist">
+        <div><span class="dot" id="dYt"></span><span id="tYt">YouTube</span></div>
+        <div><span class="dot" id="dAuto"></span><span id="tAuto">Auto mode off</span></div>
+        <div><span class="dot ok"></span><span id="tVods">0 VODs processed</span></div>
+      </div>
+      <button class="btn sm" style="width:100%;margin-top:8px" id="ytBtn" onclick="connectYT(false)">Connect YouTube</button>
+      <button class="btn sm" style="width:100%;margin-top:6px;display:none" id="ytSwitch" onclick="connectYT(true)">Switch channel</button>
+    </div>
+  </nav>
+
+  <div>
+    <!-- REVIEW -->
+    <section id="review" class="active">
+      <h2>Review queue</h2>
+      <p class="sub">Clips Claude picked. Edit titles, approve the good ones, then post. Unapproved clips never go up.</p>
+      <div class="bar">
+        <button class="btn primary" onclick="uploadApproved()">⬆ Post approved clips</button>
+        <button class="btn" onclick="approveAll()">✓ Approve all new</button>
+        <select id="filter" onchange="renderReview()">
+          <option value="active">New + approved</option>
+          <option value="new">New only</option>
+          <option value="approved">Approved only</option>
+          <option value="rejected">Rejected</option>
+          <option value="all">All</option>
+        </select>
+        <span class="sub" style="margin:0" id="quotaNote"></span>
+      </div>
+      <div class="grid" id="reviewGrid"></div>
+    </section>
+
+    <!-- POSTED -->
+    <section id="posted">
+      <h2>Posted</h2>
+      <p class="sub">Shorts uploaded to your channel.</p>
+      <table><thead><tr><th>Title</th><th>Streamer</th><th>Score</th><th>Link</th></tr></thead>
+        <tbody id="postedBody"></tbody></table>
+    </section>
+
+    <!-- STATS -->
+    <section id="stats">
+      <h2>Channel stats</h2>
+      <p class="sub" id="statsSub">Saved automatically once a day while the dashboard is running.</p>
+      <div class="bar"><button class="btn" id="statsBtn" onclick="refreshStats()">↻ Refresh now</button></div>
+      <div id="statsBody"></div>
+    </section>
+
+    <!-- STREAMERS -->
+    <section id="streamers">
+      <h2>Streamers</h2>
+      <p class="sub">Channels to watch for new VODs. Only add streamers who allow clipping.</p>
+      <table>
+        <thead><tr><th style="width:18%">Name</th><th>VOD page URL (Twitch / Kick / YouTube)</th>
+          <th style="width:20%">Credit line</th><th style="width:90px">VODs/check</th><th style="width:60px"></th></tr></thead>
+        <tbody id="streamerBody"></tbody>
+      </table>
+      <div class="bar" style="margin-top:14px">
+        <button class="btn" onclick="addStreamer()">＋ Add streamer</button>
+        <button class="btn primary" onclick="saveConfig()">Save</button>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="settings">
+      <h2>Settings</h2>
+      <p class="sub">Saved to config.yaml.</p>
+      <div class="form" id="settingsForm"></div>
+      <div class="bar" style="margin-top:18px"><button class="btn primary" onclick="saveConfig()">Save settings</button></div>
+    </section>
+
+    <!-- LOGS -->
+    <section id="logs">
+      <h2>Activity log</h2>
+      <p class="sub">Live output from the clipper.</p>
+      <div id="logbox"></div>
+    </section>
+  </div>
+</main>
+
+<div class="modal-bg" id="clipModal">
+  <div class="modal">
+    <h3>Clip a single VOD</h3>
+    <div class="row"><label>VOD URL</label><input type="text" id="mUrl" placeholder="https://www.twitch.tv/videos/123456789"></div>
+    <div class="row"><label>Streamer name</label><input type="text" id="mName" placeholder="e.g. xQc"></div>
+    <div class="row"><label class="switch"><input type="checkbox" id="mNoUp" checked><span></span> Just make clips (don't post)</label></div>
+    <div class="bar" style="justify-content:flex-end;margin:0">
+      <button class="btn" onclick="closeClipModal()">Cancel</button>
+      <button class="btn primary" onclick="clipOne()">Start</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+let cfg = null, clipsData = {pending: [], uploaded: []}, logLen = 0, wasRunning = false;
+
+const SETTINGS = [
+  ["clips_per_vod", "Clips per stream", "How many Shorts to cut from each VOD", "number"],
+  ["min_clip_seconds", "Min clip length (s)", "", "number"],
+  ["max_clip_seconds", "Max clip length (s)", "Keep ≤ 60 for Shorts", "number"],
+  ["whisper_model", "Transcription model", "Bigger = better captions, slower", ["tiny","base","small","medium","large-v3"]],
+  ["whisper_device", "Transcribe on", "cuda needs an NVIDIA GPU", ["auto","cpu","cuda"]],
+  ["claude_model", "Claude model", "Blank = CLI default. Runs on your Claude subscription", ["", "sonnet", "opus", "haiku"]],
+  ["chunk_minutes", "Transcript chunk (min)", "Stream is sent to Claude in windows this long", "number"],
+  ["vertical", "Vertical 9:16", "Blurred background, centered stream", "bool"],
+  ["captions", "Burned-in captions", "Word-by-word karaoke captions", "bool"],
+  ["caption_font", "Caption font", "", "text"],
+  ["caption_size", "Caption size", "", "number"],
+  ["require_approval", "Require my approval", "Clips only post after you approve them here", "bool"],
+  ["upload", "Post to YouTube", "Off = only make clips", "bool"],
+  ["privacy", "Privacy", "Unaudited API projects are forced to private", ["public","unlisted","private"]],
+  ["category_id", "Category", "", [["20","Gaming"],["24","Entertainment"],["23","Comedy"],["22","People & Blogs"]]],
+  ["max_uploads_per_run", "Max uploads per run", "Default YouTube quota ≈ 6/day", "number"],
+  ["default_tags", "Default tags", "Comma separated", "list"],
+];
+
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600); }
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} :
+    {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// ---- tabs ----
+document.querySelectorAll("nav a[data-tab]").forEach(a => a.onclick = () => {
+  document.querySelectorAll("nav a").forEach(x => x.classList.toggle("active", x === a));
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("active", s.id === a.dataset.tab));
+  if (a.dataset.tab === "logs") $("#logbox").scrollTop = 1e9;
+});
+
+// ---- status polling ----
+async function poll() {
+  try {
+    const s = await api(`/api/status?since=${logLen}`);
+    if (s.log_len < logLen) { $("#logbox").innerHTML = ""; logLen = 0; }
+    const box = $("#logbox"), stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+    for (const line of s.log) {
+      if (line.trim().startsWith("transcribed") && box.lastChild?.textContent.trim().startsWith("transcribed")) {
+        box.lastChild.textContent = line + "\n"; continue;
+      }
+      const d = document.createElement("div");
+      d.className = line.startsWith("────") ? "hr" : /error|fail|traceback|!!/i.test(line) ? "err" :
+                    /✔|-> https|picked/i.test(line) ? "good" : "";
+      d.textContent = line; box.appendChild(d);
+    }
+    if (s.log.length) $("#miniLog").textContent = s.log[s.log.length - 1];
+    logLen = s.log_len;
+    if (stick) box.scrollTop = 1e9;
+
+    $("#jobDot").className = "dot" + (s.running ? " on" : "");
+    $("#jobText").textContent = s.running ? `${s.label} · ${fmt(s.elapsed)}` : "Idle";
+    $("#runBtn").disabled = s.running; $("#stopBtn").disabled = !s.running;
+    $("#dYt").className = "dot " + (s.youtube_connected ? "ok" : "warn");
+    $("#tYt").innerHTML = s.yt_signing_in ? "Waiting for Google sign-in…" :
+      s.channel ? `Posting to: <b style="color:var(--text)">${esc(s.channel.title)}</b>` :
+      s.youtube_connected ? "YouTube connected" :
+      s.has_client_secret ? "YouTube not connected" : "client_secret.json missing";
+    $("#ytBtn").style.display = s.youtube_connected || s.yt_signing_in ? "none" : "";
+    $("#ytSwitch").style.display = s.youtube_connected && !s.yt_signing_in ? "" : "none";
+    $("#autoToggle").checked = s.auto.enabled;
+    if (document.activeElement !== $("#autoMin")) $("#autoMin").value = s.auto.minutes;
+    $("#dAuto").className = "dot " + (s.auto.enabled ? "ok" : "");
+    $("#tAuto").textContent = s.auto.enabled
+      ? `Auto: next check ${s.auto.next ? new Date(s.auto.next*1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "soon"}`
+      : "Auto mode off";
+    if (wasRunning && !s.running) loadClips();
+    if (s.running && s.elapsed % 10 < 2) loadClips();
+    wasRunning = s.running;
+  } catch (e) { $("#jobText").textContent = "Dashboard offline"; }
+}
+const fmt = t => t >= 3600 ? `${Math.floor(t/3600)}h ${Math.floor(t%3600/60)}m` : `${Math.floor(t/60)}m ${t%60}s`;
+
+// ---- clips ----
+async function loadClips() {
+  clipsData = await api("/api/clips");
+  const n = clipsData.pending.filter(c => c.review === "new").length;
+  $("#cReview").textContent = n || "";
+  $("#cPosted").textContent = clipsData.uploaded.length || "";
+  $("#tVods").textContent = `${clipsData.vods_done} VOD${clipsData.vods_done === 1 ? "" : "s"} processed`;
+  const appr = clipsData.pending.filter(c => c.review === "approved").length;
+  $("#quotaNote").textContent = appr ? `${appr} approved, waiting to post` : "";
+  renderReview(); renderPosted();
+}
+function scoreColor(s) { return s >= 8 ? "#1f9d57" : s >= 6 ? "#b8860b" : "#6b7280"; }
+function renderReview() {
+  const f = $("#filter").value;
+  const list = clipsData.pending.filter(c => f === "all" ? true : f === "active" ? c.review !== "rejected" : c.review === f);
+  const grid = $("#reviewGrid");
+  // don't re-render while the user is typing in a card
+  if (grid.contains(document.activeElement) && document.activeElement.matches("input,textarea")) return;
+  if (!list.length) { grid.innerHTML = `<div class="empty" style="grid-column:1/-1">No clips here yet.<br>
+    Click <b>Check streamers now</b> or <b>Clip a VOD</b> to make some.</div>`; return; }
+  grid.innerHTML = list.map(c => `
+    <div class="card ${c.review}" data-file="${esc(c.file)}">
+      ${c.exists ? `<video src="/media?path=${encodeURIComponent(c.file)}" controls preload="metadata"></video>`
+                 : `<div class="missing">file missing</div>`}
+      <div class="body">
+        <div class="meta">
+          ${c.score != null ? `<span class="score" style="background:${scoreColor(c.score)}">${c.score}/10</span>` : ""}
+          <span class="tag">${esc(c.streamer || "")}</span><span>${c.length ? c.length + "s" : ""}</span>
+        </div>
+        <input class="title" type="text" value="${esc(c.title)}" maxlength="100" onchange="edit(this,'title')">
+        <textarea onchange="edit(this,'description')">${esc(c.description)}</textarea>
+        <div class="actions">
+          <button class="btn sm ok ${c.review === "approved" ? "on" : ""}" onclick="setReview(this,'approved')">✓ Approve</button>
+          <button class="btn sm no ${c.review === "rejected" ? "on" : ""}" onclick="setReview(this,'rejected')">✕ Reject</button>
+        </div>
+      </div>
+    </div>`).join("");
+}
+const fileOf = el => el.closest(".card").dataset.file;
+async function edit(el, key) { await api("/api/review", {file: fileOf(el), [key]: el.value}); toast("Saved"); }
+async function setReview(el, status) {
+  const file = fileOf(el), c = clipsData.pending.find(x => x.file === file);
+  const next = c.review === status ? "new" : status;
+  await api("/api/review", {file, status: next}); c.review = next;
+  $("#cReview").textContent = clipsData.pending.filter(c => c.review === "new").length || "";
+  renderReview();
+}
+async function approveAll() {
+  for (const c of clipsData.pending.filter(c => c.review === "new")) {
+    await api("/api/review", {file: c.file, status: "approved"}); c.review = "approved";
+  }
+  loadClips(); toast("All new clips approved");
+}
+async function uploadApproved() {
+  try { await api("/api/run", {upload_only: true}); toast("Posting approved clips…"); }
+  catch (e) { toast(e.message); }
+}
+function renderPosted() {
+  $("#postedBody").innerHTML = clipsData.uploaded.length ? clipsData.uploaded.map(u => `
+    <tr><td>${esc(u.title)}</td><td>${esc(u.streamer || "")}</td><td>${u.score ?? ""}</td>
+    <td><a class="link" target="_blank" href="https://youtube.com/shorts/${esc(u.video_id)}">youtube.com/shorts/${esc(u.video_id)}</a></td></tr>`).join("")
+    : `<tr><td colspan="4" style="color:var(--muted)">Nothing posted yet.</td></tr>`;
+}
+
+// ---- jobs ----
+async function runAll() { try { await api("/api/run", {}); toast("Checking streamers…"); } catch (e) { toast(e.message); } }
+$("#stopBtn").onclick = () => api("/api/stop", {});
+function openClipModal() { $("#clipModal").classList.add("show"); $("#mUrl").focus(); }
+function closeClipModal() { $("#clipModal").classList.remove("show"); }
+async function clipOne() {
+  const url = $("#mUrl").value.trim(); if (!url) return toast("Paste a VOD URL");
+  try { await api("/api/run", {url, streamer: $("#mName").value.trim(), no_upload: $("#mNoUp").checked});
+        closeClipModal(); toast("Started – watch the Activity log"); }
+  catch (e) { toast(e.message); }
+}
+async function setAuto() {
+  await api("/api/auto", {enabled: $("#autoToggle").checked, minutes: +$("#autoMin").value});
+  toast($("#autoToggle").checked ? "Auto mode on" : "Auto mode off");
+}
+$("#autoToggle").onchange = setAuto; $("#autoMin").onchange = () => $("#autoToggle").checked && setAuto();
+async function connectYT(sw) {
+  try { await api("/api/connect-youtube", {switch: sw});
+        toast("Google sign-in opened in your browser – pick the channel to post to"); }
+  catch (e) { toast(e.message); }
+}
+
+// ---- stats ----
+const n = x => (x ?? 0).toLocaleString();
+const delta = x => x == null ? `<span>no data from 24h ago yet</span>` :
+  `<span class="${x > 0 ? "up" : ""}">${x > 0 ? "+" : ""}${n(x)}</span> in the last 24h`;
+async function loadStats() {
+  const s = await api("/api/stats");
+  $("#statsBtn").disabled = s.busy;
+  $("#statsBtn").textContent = s.busy ? "Refreshing…" : "↻ Refresh now";
+  if (!s.has_data) {
+    $("#statsBody").innerHTML = `<div class="empty">${s.error ? "Couldn't load stats: " + esc(s.error)
+      : "No stats yet. Connect YouTube, then click Refresh now."}</div>`;
+    return;
+  }
+  $("#statsSub").textContent = `Last updated ${new Date(s.updated).toLocaleString()}. ` +
+    `Saved automatically once a day while the dashboard is running.`;
+  const c = s.channel;
+  const tiles = `<div class="tiles">
+    <div class="tile"><div class="k">Subscribers</div><div class="v">${n(c.subscribers)}</div><div class="d">${delta(c.subscribers_24h)}</div></div>
+    <div class="tile"><div class="k">Channel views</div><div class="v">${n(c.views)}</div><div class="d">${delta(c.views_24h)}</div></div>
+    <div class="tile"><div class="k">Videos</div><div class="v">${n(c.videos)}</div><div class="d">on ${esc(c.title)}</div></div>
+  </div>`;
+  // daily views gained, computed from consecutive daily totals
+  const gained = s.daily.slice(1).map((d, i) => ({date: d.date, views: Math.max(0, d.views - s.daily[i].views)}));
+  const chart = gained.length ? `<div class="chart-card"><h3>Views gained per day (all Shorts)</h3>${barChart(gained)}<div class="chart-tip" id="tip"></div></div>`
+    : `<div class="chart-card"><h3>Views gained per day (all Shorts)</h3><div style="color:var(--muted);font-size:13px">The chart appears after the second daily snapshot (tomorrow).</div></div>`;
+  const rows = s.videos.map(v => `<tr>
+      <td><a class="link" target="_blank" href="https://youtube.com/shorts/${esc(v.id)}">${esc(v.title)}</a></td>
+      <td>${v.published ? new Date(v.published).toLocaleDateString() : ""}</td>
+      <td class="num">${n(v.views)}</td>
+      <td class="num">${v.views_24h == null ? "–" : (v.views_24h > 0 ? `<span class="up">+${n(v.views_24h)}</span>` : "0")}</td>
+      <td class="num">${n(v.likes)}</td><td class="num">${n(v.comments)}</td>
+      <td class="num">${v.like_rate}%</td></tr>`).join("");
+  $("#statsBody").innerHTML = tiles + chart + `
+    <table style="max-width:1000px"><thead><tr><th>Short</th><th>Posted</th><th class="num">Views</th>
+      <th class="num">Views 24h</th><th class="num">Likes</th><th class="num">Comments</th><th class="num">Like rate</th></tr></thead>
+      <tbody>${rows}</tbody></table>`;
+  if (gained.length) wireTips();
+}
+function barChart(data) {
+  const W = 940, H = 200, L = 44, B = 22, T = 8, max = Math.max(1, ...data.map(d => d.views));
+  const step = Math.pow(10, Math.floor(Math.log10(max))), top = Math.ceil(max / step) * step;
+  const bw = Math.min(36, (W - L) / data.length - 2), slot = (W - L) / data.length;
+  const y = v => T + (H - T - B) * (1 - v / top);
+  const grid = [0, .5, 1].map(f => `<line x1="${L}" x2="${W}" y1="${y(top*f)}" y2="${y(top*f)}" stroke="var(--line)" stroke-width="1"/>
+    <text x="${L-6}" y="${y(top*f)+4}" text-anchor="end">${n(Math.round(top*f))}</text>`).join("");
+  const bars = data.map((d, i) => {
+    const x = L + i * slot + (slot - bw) / 2, h = Math.max(0, H - B - y(d.views)), r = Math.min(4, h);
+    // rounded top, square baseline
+    const path = h ? `M${x},${H-B} V${y(d.views)+r} Q${x},${y(d.views)} ${x+r},${y(d.views)} H${x+bw-r} Q${x+bw},${y(d.views)} ${x+bw},${y(d.views)+r} V${H-B} Z` : "";
+    const label = data.length <= 14 || i % Math.ceil(data.length / 14) === 0
+      ? `<text x="${x+bw/2}" y="${H-6}" text-anchor="middle">${d.date.slice(5)}</text>` : "";
+    return `<path d="${path}" fill="#5b9dff"/>${label}
+      <rect x="${L + i*slot}" y="${T}" width="${slot}" height="${H-T-B}" fill="transparent" data-tip="${d.date}: +${n(d.views)} views"/>`;
+  }).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Views gained per day">${grid}${bars}</svg>`;
+}
+function wireTips() {
+  const tip = $("#tip"), card = tip.parentElement;
+  card.querySelectorAll("[data-tip]").forEach(el => {
+    el.onmousemove = e => { const b = card.getBoundingClientRect();
+      tip.textContent = el.dataset.tip; tip.style.display = "block";
+      tip.style.left = (e.clientX - b.left + 12) + "px"; tip.style.top = (e.clientY - b.top - 30) + "px"; };
+    el.onmouseleave = () => tip.style.display = "none";
+  });
+}
+async function refreshStats() {
+  await api("/api/stats/refresh", {}); toast("Fetching stats from YouTube…");
+  $("#statsBtn").disabled = true;
+  const t = setInterval(async () => { const s = await api("/api/stats"); if (!s.busy) { clearInterval(t); loadStats(); toast("Stats updated"); } }, 1500);
+}
+document.querySelector('nav a[data-tab="stats"]').addEventListener("click", loadStats);
+
+// ---- config ----
+async function loadConfig() { cfg = await api("/api/config"); renderStreamers(); renderSettings(); }
+function renderStreamers() {
+  $("#streamerBody").innerHTML = (cfg.streamers || []).map((s, i) => `
+    <tr>
+      <td><input type="text" value="${esc(s.name)}" onchange="cfg.streamers[${i}].name=this.value"></td>
+      <td><input type="text" value="${esc(s.url)}" onchange="cfg.streamers[${i}].url=this.value"></td>
+      <td><input type="text" value="${esc(s.credit)}" onchange="cfg.streamers[${i}].credit=this.value"></td>
+      <td><input type="number" min="1" value="${s.vods_per_check ?? 1}" onchange="cfg.streamers[${i}].vods_per_check=+this.value"></td>
+      <td><button class="btn sm danger" onclick="cfg.streamers.splice(${i},1);renderStreamers()">✕</button></td>
+    </tr>`).join("") || `<tr><td colspan="5" style="color:var(--muted)">No streamers yet.</td></tr>`;
+}
+function addStreamer() { (cfg.streamers ||= []).push({name: "", url: "", credit: "", vods_per_check: 1}); renderStreamers(); }
+function renderSettings() {
+  $("#settingsForm").innerHTML = SETTINGS.map(([k, label, hint, type]) => {
+    const v = cfg[k]; let input;
+    if (type === "bool") input = `<label class="switch"><input type="checkbox" data-k="${k}" data-t="bool" ${v ? "checked" : ""}><span></span> ${v ? "On" : "Off"}</label>`;
+    else if (Array.isArray(type)) input = `<select data-k="${k}">${type.map(o => { const [val, txt] = Array.isArray(o) ? o : [o, o || "(default)"];
+        return `<option value="${val}" ${String(v ?? "") === val ? "selected" : ""}>${txt}</option>`; }).join("")}</select>`;
+    else if (type === "list") input = `<input type="text" data-k="${k}" data-t="list" value="${esc((v || []).join(", "))}">`;
+    else input = `<input type="${type}" data-k="${k}" data-t="${type}" value="${esc(v)}">`;
+    return `<div class="field"><label>${label}</label>${hint ? `<div class="hint">${hint}</div>` : ""}${input}</div>`;
+  }).join("");
+  $("#settingsForm").querySelectorAll("[data-t=bool]").forEach(cb => cb.onchange = () =>
+    cb.parentElement.lastChild.textContent = cb.checked ? " On" : " Off");
+}
+async function saveConfig() {
+  document.querySelectorAll("#settingsForm [data-k]").forEach(el => {
+    const t = el.dataset.t;
+    cfg[el.dataset.k] = t === "bool" ? el.checked : t === "number" ? +el.value :
+      t === "list" ? el.value.split(",").map(x => x.trim()).filter(Boolean) : el.value;
+  });
+  const bad = (cfg.streamers || []).find(s => !s.name || !s.url);
+  if (bad) return toast("Every streamer needs a name and URL");
+  await api("/api/config", cfg); toast("Saved");
+}
+
+loadConfig(); loadClips(); poll(); setInterval(poll, 2000);
+</script>
+</body>
+</html>
