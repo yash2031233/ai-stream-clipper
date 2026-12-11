@@ -114,6 +114,8 @@ def process_vod(vod: dict, streamer: dict, cfg: dict, state: dict) -> None:
 
     state["done_vods"].append(vod["id"])
     save_state(state)
+    from clipper.notify import new_clips
+    new_clips(len(clips), vod["title"], cfg)
     src.unlink(missing_ok=True)  # full VODs are huge; clips are kept
     wav.unlink(missing_ok=True)
 
@@ -170,6 +172,8 @@ def run_once(cfg: dict, args) -> None:
         from clipper.stats import print_report, snapshot
         snapshot()
         print_report()
+        from clipper.notify import after_stats
+        after_stats(cfg)
         return
     if args.repost:
         repost(args.repost, cfg)
@@ -196,6 +200,9 @@ def run_once(cfg: dict, args) -> None:
 
 
 def main() -> None:
+    import sys
+    for s in (sys.stdout, sys.stderr):  # emoji in titles/texts must never crash a log write
+        s.reconfigure(errors="replace")
     p = argparse.ArgumentParser()
     p.add_argument("--config", default="config.yaml")
     p.add_argument("--loop", type=int, default=0, help="seconds between checks")

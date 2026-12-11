@@ -36,3 +36,9 @@ privacy: public           # public / unlisted / private
 category_id: "20"         # 20 = Gaming, 24 = Entertainment
 default_tags: [shorts, clips, streamer, highlights]
 max_uploads_per_run: 6    # YouTube's default API quota is ~6 uploads/day
+
+# ---- Notifications (texts via Cortex, the iMessage secretary) ----
+notify:
+  method: cortex          # cortex / http / command / none
+  url: ""
+  command: []

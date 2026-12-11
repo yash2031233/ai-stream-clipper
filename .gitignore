@@ -22,3 +22,4 @@ chat.json
 repost_queue.json
 uploads_log.json
 branding/
+notify_state.json
