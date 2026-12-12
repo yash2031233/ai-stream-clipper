@@ -48,7 +48,7 @@ LOUDNESS per second (0 quiet - 9 screaming):
 {loud}
 
 Write an edit plan:
-- hook: the title shown on screen the whole video, max 7 words, makes people need to keep watching. No emojis, no hashtags.
+- hook: the title shown on screen the whole video, max 7 words, makes people need to keep watching. It must be TRUE to what happens in the clip: never exaggerate into something that didn't happen (e.g. 'backflips ON a building' must not become 'backflips OFF a building'). No emojis, no hashtags.
 - cold_open: if the clip has a big payoff (scream, fall, reveal, punchline), show {co_min}-{co_max}s of it FIRST, then the story plays from the start. use_cold_open false if it would spoil a joke that needs setup.
 - cold_open_text: short text shown when the story starts after the cold open, e.g. "HOW DID WE GET HERE?" or "WAIT FOR IT...". Max 5 words.
 - keep: chronological [start, end] ranges of the story. Start right on the hook (no slow intro), drop boring or off-topic stretches, end right after the payoff. Total {min_s}-{max_s}s including the cold open.
@@ -345,6 +345,8 @@ def render(source: Path, segments, plan: dict, out: Path, cfg: dict) -> float:
     if co and "record_scratch" in sfx:
         hits.append((co["b"] - co["a"] - 0.15, "record_scratch"))
     for s in plan["sfx"]:
+        if s["sound"] not in sfx:  # sound was removed from sfx/ since the plan was made
+            continue
         for t in to_out(pieces, s["time"])[-1:]:  # play once, in the story
             hits.append((t, s["sound"]))
     for k, (t, snd) in enumerate(hits, start=1):
