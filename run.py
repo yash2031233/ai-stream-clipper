@@ -28,6 +28,14 @@ REPOST_QUEUE = Path("repost_queue.json")   # clips to (re)post, e.g. to a new ch
 UPLOADS_LOG = Path("uploads_log.json")     # append-only record of reposts
 
 
+
+def _limit_msg(e) -> str:
+    """Say which YouTube limit was hit: the API quota or the channel's own upload cap."""
+    if "uploadLimitExceeded" in str(e):
+        return ("YouTube channel upload limit hit (new channels can only post a few videos a day "
+                "until they're verified or older)")
+    return "YouTube API quota hit (resets at midnight Pacific / 3 AM Eastern)"
+
 def _read(p: Path, default):
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else default
 
@@ -51,7 +59,7 @@ def repost(n: int, cfg: dict) -> None:
             vid = upload(Path(item["file"]), item["title"], item["description"], item["tags"], cfg)
         except Exception as e:
             if "quotaExceeded" in str(e) or "uploadLimitExceeded" in str(e):
-                print("  YouTube quota hit - the rest will go next time.")
+                print("  " + _limit_msg(e) + " - the rest will go next time.")
                 return
             raise
         print(f"  -> https://youtube.com/shorts/{vid}")
@@ -202,7 +210,7 @@ def upload_pending(cfg: dict, state: dict) -> None:
             return
         except Exception as e:
             if "quotaExceeded" in str(e) or "uploadLimitExceeded" in str(e):
-                print("  YouTube quota hit - remaining clips will upload next run.")
+                print("  " + _limit_msg(e) + " - remaining clips will upload next run.")
                 return
             raise
         print(f"  -> https://youtube.com/shorts/{vid}")
