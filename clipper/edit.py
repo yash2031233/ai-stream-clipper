@@ -52,7 +52,7 @@ Write an edit plan:
 - cold_open: if the clip has a big payoff (scream, fall, reveal, punchline), show {co_min}-{co_max}s of it FIRST, then the story plays from the start. use_cold_open false if it would spoil a joke that needs setup.
 - cold_open_text: short text shown when the story starts after the cold open, e.g. "HOW DID WE GET HERE?" or "WAIT FOR IT...". Max 5 words.
 - keep: chronological [start, end] ranges of the story. Start right on the hook (no slow intro), drop boring or off-topic stretches, end right after the payoff. Total {min_s}-{max_s}s including the cold open.
-- zooms: moments to zoom into: "punch" = sudden zoom-in on a reaction or key line (~1-2s), "shake" = shake on screaming or impact (~0.5-1s). Roughly one every 5-8 seconds.
+- zooms: moments to punch in on: a sudden zoom-in on a reaction or key line (~1-2s). Roughly one every 5-8 seconds.
 - emphasis: start times of single words to highlight big in the captions (key words, names, punchlines). About one every 4-6 seconds.
 - sfx: meme sound effects, sparingly (1-4 total), timed right on the moment. Available:
 {sfx}
@@ -68,7 +68,7 @@ SCHEMA = {
         "keep": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
         "zooms": {"type": "array", "items": {
             "type": "object",
-            "properties": {"time": {"type": "number"}, "kind": {"type": "string", "enum": ["punch", "shake"]},
+            "properties": {"time": {"type": "number"}, "kind": {"type": "string", "enum": ["punch"]},
                            "duration": {"type": "number"}},
             "required": ["time", "kind", "duration"], "additionalProperties": False}},
         "emphasis": {"type": "array", "items": {"type": "number"}},
@@ -159,7 +159,8 @@ def clean_plan(p: dict, ws: float, we: float, sfx: dict, cfg: dict) -> dict:
         "keep": merged,
         "zooms": [{"time": float(z["time"]), "kind": z["kind"],
                    "duration": min(max(float(z["duration"]), 0.3), 2.5)}
-                  for z in p.get("zooms", []) if inwin(float(z["time"]))][:12],
+                  for z in p.get("zooms", [])
+                  if z.get("kind") == "punch" and inwin(float(z["time"]))][:12],
         "emphasis": [float(t) for t in p.get("emphasis", []) if inwin(float(t))],
         "sfx": [{"time": float(s["time"]), "sound": s["sound"]}
                 for s in p.get("sfx", []) if s["sound"] in sfx and inwin(float(s["time"]))][:5],
@@ -298,11 +299,8 @@ def _zoom_expr(pieces, plan) -> tuple[str, str]:
     for zm in plan["zooms"]:
         for t in to_out(pieces, zm["time"]):
             d = zm["duration"]
-            if zm["kind"] == "punch":
+            if zm["kind"] == "punch":  # no camera shake: old plans may still list some
                 z.append(f"between(it,{t:.2f},{t + d:.2f})*0.22*min(1,(it-{t:.2f})/0.08)")
-            else:
-                z.append(f"between(it,{t:.2f},{t + d:.2f})*0.1")
-                sx.append(f"between(it,{t:.2f},{t + d:.2f})*28*sin(it*70)")
     zexpr = "1+" + "+".join(z) if z else "1"
     xexpr = "iw/2-(iw/zoom/2)" + ("+" + "+".join(sx) if sx else "")
     return zexpr, xexpr
@@ -315,7 +313,11 @@ def render(source: Path, segments, plan: dict, out: Path, cfg: dict) -> float:
     work.mkdir(exist_ok=True)
     ws, we = plan["window"]
     words = _words(segments, ws, we)
-    pieces, total = build_timeline(plan, words, plan.get("_loud", []), cfg["max_clip_seconds"])
+    if plan.get("pieces") and "_loud" not in plan:  # re-rendering a saved plan
+        pieces = plan["pieces"]
+        total = sum(p["b"] - p["a"] for p in pieces)
+    else:
+        pieces, total = build_timeline(plan, words, plan.get("_loud", []), cfg["max_clip_seconds"])
     plan["pieces"] = pieces
 
     vert = ("split[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,"
@@ -341,9 +343,6 @@ def render(source: Path, segments, plan: dict, out: Path, cfg: dict) -> float:
     sfx = available_sfx()
     inputs, mix = [], []
     hits = []
-    co = next((p for p in pieces if p["cold"]), None)
-    if co and "record_scratch" in sfx:
-        hits.append((co["b"] - co["a"] - 0.15, "record_scratch"))
     for s in plan["sfx"]:
         if s["sound"] not in sfx:  # sound was removed from sfx/ since the plan was made
             continue
