@@ -36,6 +36,15 @@ def _limit_msg(e) -> str:
                 "until they're verified or older)")
     return "YouTube API quota hit (resets at midnight Pacific / 3 AM Eastern)"
 
+
+def _blocked(e) -> str:
+    """Note when the limit lifts (the dashboard retries then) and say so."""
+    import time
+    from clipper.upload import note_limit
+    at = note_limit(e)
+    return _limit_msg(e) + " - will try again automatically at " + time.strftime(
+        "%I:%M %p", time.localtime(at)).lstrip("0") + "."
+
 def _read(p: Path, default):
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else default
 
@@ -51,6 +60,11 @@ def load_state() -> dict:
 def repost(n: int, cfg: dict) -> None:
     """Upload the next n clips from repost_queue.json without touching state.json."""
     from clipper.upload import connected_channel, upload
+    import time
+    from clipper.upload import retry_at
+    if (retry_at() or 0) > time.time():
+        print("skipping reposts: YouTube is still blocking uploads (new clips go first)")
+        return
     queue = _read(REPOST_QUEUE, [])
     ch = (connected_channel() or {}).get("title", "?")
     for item in list(queue)[:n]:
@@ -59,7 +73,7 @@ def repost(n: int, cfg: dict) -> None:
             vid = upload(Path(item["file"]), item["title"], item["description"], item["tags"], cfg)
         except Exception as e:
             if "quotaExceeded" in str(e) or "uploadLimitExceeded" in str(e):
-                print("  " + _limit_msg(e) + " - the rest will go next time.")
+                print("  " + _blocked(e))
                 return
             raise
         print(f"  -> https://youtube.com/shorts/{vid}")
@@ -210,7 +224,7 @@ def upload_pending(cfg: dict, state: dict) -> None:
             return
         except Exception as e:
             if "quotaExceeded" in str(e) or "uploadLimitExceeded" in str(e):
-                print("  " + _limit_msg(e) + " - remaining clips will upload next run.")
+                print("  " + _blocked(e))
                 return
             raise
         print(f"  -> https://youtube.com/shorts/{vid}")
@@ -220,6 +234,8 @@ def upload_pending(cfg: dict, state: dict) -> None:
             s.setdefault("uploaded", []).append({**item, "video_id": vid})
         mutate_state(posted)
         n += 1
+    from clipper.upload import clear_limit
+    clear_limit()
     left = sum(1 for p in load_state()["pending_uploads"]
                if reviews.get(p["file"], {}).get("status") == "approved")
     print(f"posted {n}; {left} approved clip(s) still waiting" if left else f"posted {n}")

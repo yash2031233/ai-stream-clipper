@@ -308,6 +308,23 @@ def start_next_queued() -> None:
               f"Clip {j['title']} [{video_id(j['url'])}]")
 
 
+def retry_blocked_uploads() -> None:
+    """YouTube blocked uploads earlier: once the limit should have lifted, post again.
+    run.py writes upload_retry.json when blocked and clears it after a clean run."""
+    from clipper.upload import RETRY, retry_at
+    at = retry_at()
+    if at is None or time.time() < at or uploading():
+        return
+    reviews = read_json(ROOT / "reviews.json", {})
+    pending = read_json(ROOT / "state.json", {}).get("pending_uploads", [])
+    if not any(reviews.get(p["file"], {}).get("status") == "approved" for p in pending):
+        RETRY.unlink(missing_ok=True)
+        return
+    RETRY.unlink(missing_ok=True)  # a new block writes a fresh time
+    add_log("YouTube upload limit should have lifted - posting approved clips")
+    start_upload()
+
+
 def scheduler():
     last_stats_check = 0.0
     while True:
@@ -315,6 +332,7 @@ def scheduler():
         try:
             run_due_schedules()
             start_next_queued()
+            retry_blocked_uploads()
         except Exception as e:
             add_log(f"Scheduler error: {e}")
         # daily stats snapshot (checked hourly; runs when the last one is >= 23h old)
@@ -362,6 +380,7 @@ def status():
         "channel": channel_info(),
         "yt_signing_in": yt_flow["busy"],
         "has_client_secret": (ROOT / "client_secret.json").exists(),
+        "upload_retry_at": read_json(ROOT / "upload_retry.json", {}).get("at"),
         "log": lines[since:] if since <= len(lines) else lines,
         "log_len": len(lines),
     })

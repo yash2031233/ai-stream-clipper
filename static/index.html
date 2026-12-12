@@ -468,7 +468,8 @@ async function poll() {
     $("#runBtn").disabled = s.running; $("#stopBtn").disabled = !s.running;
     $("#dYt").className = "dot " + (s.youtube_connected ? "ok" : "warn");
     $("#tYt").innerHTML = s.yt_signing_in ? "Waiting for Google sign-in…" :
-      s.channel ? `Posting to <b>${esc(s.channel.title)}</b>` :
+      s.channel ? `Posting to <b>${esc(s.channel.title)}</b>` + (s.upload_retry_at
+        ? ` · paused by YouTube until ${new Date(s.upload_retry_at*1000).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}` : "") :
       s.youtube_connected ? "YouTube connected" :
       s.has_client_secret ? "YouTube not connected" : "client_secret.json missing";
     $("#dYtM").className = $("#dYt").className; $("#tYtM").innerHTML = $("#tYt").innerHTML;

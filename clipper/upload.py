@@ -84,3 +84,61 @@ def upload(video: Path, title: str, description: str, tags: list[str],
     while resp is None:
         _, resp = req.next_chunk()
     return resp["id"]
+
+
+# ---------------- upload limits: when can we try again? ----------------
+RETRY = ROOT / "upload_retry.json"  # {"at": epoch seconds, "reason": str}
+
+
+def limit_lifts_at(e: Exception) -> float:
+    """Best guess at when YouTube will accept uploads again after error e.
+
+    API quota: resets at midnight Pacific. Channel upload cap: a rolling 24 hours,
+    so a slot frees up 24h after the oldest upload still inside that window.
+    """
+    import time
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    now = time.time()
+    if "uploadLimitExceeded" not in str(e):
+        pt = datetime.now(ZoneInfo("America/Los_Angeles"))
+        midnight = (pt + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+        return midnight.timestamp() + 300
+    try:
+        yt = get_youtube()
+        ch = yt.channels().list(part="contentDetails", mine=True).execute()["items"][0]
+        pl = ch["contentDetails"]["relatedPlaylists"]["uploads"]
+        items = yt.playlistItems().list(part="snippet", playlistId=pl,
+                                        maxResults=50).execute().get("items", [])
+        times = [datetime.fromisoformat(i["snippet"]["publishedAt"].replace("Z", "+00:00"))
+                 .timestamp() for i in items]
+        recent = [t for t in times if t > now - 86400]
+        if recent:
+            return min(recent) + 86400 + 300  # 5 min of slack
+    except Exception:
+        pass
+    return now + 3600  # couldn't tell: look again in an hour
+
+
+def note_limit(e: Exception) -> float:
+    """Remember when to retry after a limit error; returns that time."""
+    import json
+    at = limit_lifts_at(e)
+    reason = "upload limit" if "uploadLimitExceeded" in str(e) else "API quota"
+    RETRY.write_text(json.dumps({"at": at, "reason": reason}), encoding="utf-8")
+    return at
+
+
+def retry_at() -> float | None:
+    """When a pending retry is due, or None if uploads aren't blocked."""
+    import json
+    if not RETRY.exists():
+        return None
+    try:
+        return float(json.loads(RETRY.read_text(encoding="utf-8"))["at"])
+    except Exception:
+        return None
+
+
+def clear_limit() -> None:
+    RETRY.unlink(missing_ok=True)
