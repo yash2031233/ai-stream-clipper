@@ -46,6 +46,20 @@ Double-click **Start Clipper.bat** (or run `python ui.py`). It opens http://127.
 
 With `require_approval: true` (the default), nothing posts until you approve it.
 
+## Claude edits
+
+With `smart_edit: true` (the default), each picked moment is edited instead of just cut. Claude reads the
+word-by-word transcript and writes an edit plan, saved next to each clip as `edit_plan.json`:
+
+- **Cold open:** the payoff plays first, then a flash and a line like "HOW DID WE GET HERE?" before the story starts.
+- **Jump cuts:** quiet pauses where nobody is talking are cut out automatically.
+- **Hook title:** a boxed title stays at the top of the screen for the whole Short.
+- **Zooms:** punch-ins on reactions and a shake on screams.
+- **Highlighted captions:** key words show up big and in red.
+- **Meme sounds:** any `.mp3` you put in `sfx/` (for example `vine_boom.mp3` or `bruh.mp3`) can be used. Each sound's volume is measured once, and the stream dips slightly while it plays.
+
+If an edit fails, the clip falls back to a plain cut, so no moment is lost.
+
 ## Ask Claude (find streams + auto-schedules)
 
 The **Ask Claude** tab is a chat box. Ask things like "find Kai Cenat's newest stream and

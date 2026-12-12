@@ -25,3 +25,5 @@ branding/
 notify_state.json
 state.lock
 state.tmp
+sfx/
+edit_demo/

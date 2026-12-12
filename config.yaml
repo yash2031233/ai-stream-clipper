@@ -26,6 +26,7 @@ claude_model: ""          # blank = CLI default; or e.g. "opus", "sonnet"
 # ---- Video style ----
 vertical: true            # 9:16 with blurred background
 captions: true            # burned-in word-by-word captions
+smart_edit: true          # Claude edits each clip: payoff-first cold open, jump cuts, hook title, zooms, meme sounds (sfx/ folder)
 caption_font: Arial Black
 caption_size: 90
 

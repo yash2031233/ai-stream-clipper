@@ -129,8 +129,20 @@ def process_vod(vod: dict, streamer: dict, cfg: dict, state: dict) -> None:
     new_items = []
     for i, c in enumerate(clips, 1):
         out = d / f"clip_{i:02d}" / "short.mp4"
-        print(f"  cutting {i}: {c['title']} ({c['end'] - c['start']:.0f}s)")
-        cut_clip(src, segments, c["start"], c["end"], out, cfg)
+        length = c["end"] - c["start"]
+        if cfg.get("smart_edit", True):
+            print(f"  editing {i}: {c['title']} (Claude is planning the edit)")
+            try:
+                from clipper.edit import edit_clip
+                length = edit_clip(src, segments, loud, c, streamer["name"], out, cfg)
+                print(f"    edited down to {length:.0f}s")
+            except Exception as e:  # never lose a clip over a failed edit
+                print(f"    edit failed ({str(e)[:200]}), using a plain cut")
+                cut_clip(src, segments, c["start"], c["end"], out, cfg)
+                length = c["end"] - c["start"]
+        else:
+            print(f"  cutting {i}: {c['title']} ({length:.0f}s)")
+            cut_clip(src, segments, c["start"], c["end"], out, cfg)
         tags = list(dict.fromkeys(c.get("tags", []) + cfg["default_tags"]
                                   + [streamer["name"].lower()]))
         desc = (f"{c['description']}\n\n"
@@ -140,7 +152,7 @@ def process_vod(vod: dict, streamer: dict, cfg: dict, state: dict) -> None:
         new_items.append({
             "file": str(out), "title": c["title"], "description": desc,
             "tags": tags, "score": c.get("score"), "streamer": streamer["name"],
-            "vod": vod["title"], "length": round(c["end"] - c["start"]),
+            "vod": vod["title"], "length": round(length),
         })
 
     def add(s):
