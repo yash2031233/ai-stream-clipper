@@ -422,7 +422,8 @@ const SETTINGS = [
   ["upload", "Post to YouTube", "Off = only make clips", "bool"],
   ["privacy", "Privacy", "Unaudited API projects are forced to private", ["public","unlisted","private"]],
   ["category_id", "Category", "", [["20","Gaming"],["24","Entertainment"],["23","Comedy"],["22","People & Blogs"]]],
-  ["max_uploads_per_run", "Max uploads per run", "Default YouTube quota ≈ 6/day", "number"],
+  ["auto_post", "Auto-post", "Post approved clips as soon as YouTube allows", "bool"],
+  ["max_uploads_per_run", "Max uploads per run", "0 = no cap (post until YouTube's daily limit)", "number"],
   ["default_tags", "Default tags", "Comma separated", "list"],
 ];
 

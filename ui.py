@@ -308,20 +308,33 @@ def start_next_queued() -> None:
               f"Clip {j['title']} [{video_id(j['url'])}]")
 
 
+autopost = {"last": 0.0}
+
+
 def retry_blocked_uploads() -> None:
-    """YouTube blocked uploads earlier: once the limit should have lifted, post again.
-    run.py writes upload_retry.json when blocked and clears it after a clean run."""
+    """Keep approved clips flowing out as fast as YouTube allows.
+
+    Not blocked: post approved clips (checked every 10 min). Blocked: run.py saved when
+    the limit lifts (24h after the oldest upload in the window), so post again then.
+    Each run posts until YouTube says stop, so every freed slot is used."""
     from clipper.upload import RETRY, retry_at
-    at = retry_at()
-    if at is None or time.time() < at or uploading():
+    if uploading():
         return
     reviews = read_json(ROOT / "reviews.json", {})
     pending = read_json(ROOT / "state.json", {}).get("pending_uploads", [])
     if not any(reviews.get(p["file"], {}).get("status") == "approved" for p in pending):
-        RETRY.unlink(missing_ok=True)
         return
-    RETRY.unlink(missing_ok=True)  # a new block writes a fresh time
-    add_log("YouTube upload limit should have lifted - posting approved clips")
+    at = retry_at()
+    if at is not None:
+        if time.time() < at:
+            return
+        RETRY.unlink(missing_ok=True)  # a new block writes a fresh time
+        add_log("YouTube upload limit should have lifted - posting approved clips")
+    else:
+        cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8")) or {}
+        if not cfg.get("auto_post", True) or time.time() - autopost["last"] < 600:
+            return
+    autopost["last"] = time.time()
     start_upload()
 
 

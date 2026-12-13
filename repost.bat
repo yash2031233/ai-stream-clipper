@@ -1,6 +1,6 @@
 @echo off
 rem Daily posting: approved clips first, then anything left in repost_queue.json.
-rem YouTube allows ~6 uploads/day; whatever doesn't fit goes the next day.
+rem New clips go first; reposts are skipped while YouTube is blocking uploads.
 cd /d "%~dp0"
 set PYTHONIOENCODING=utf-8
 echo ==== %date% %time% daily post >> stats_log.txt

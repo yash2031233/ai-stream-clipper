@@ -36,7 +36,8 @@ require_approval: true    # clips wait for you to approve them in the UI before 
 privacy: public           # public / unlisted / private
 category_id: "20"         # 20 = Gaming, 24 = Entertainment
 default_tags: [shorts, clips, streamer, highlights]
-max_uploads_per_run: 6    # YouTube's default API quota is ~6 uploads/day
+max_uploads_per_run: 0    # 0 = no cap: post until YouTube's limit, then each slot as it frees up
+auto_post: true           # post approved clips as soon as YouTube allows (needs the dashboard open)
 
 # ---- Notifications (texts via Cortex, the iMessage secretary) ----
 notify:

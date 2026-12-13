@@ -206,7 +206,7 @@ def upload_pending(cfg: dict, state: dict) -> None:
         "pending_uploads", [p for p in s["pending_uploads"] if p["file"] != f])
     queue = list(load_state()["pending_uploads"])
     for item in queue:
-        if n >= cfg["max_uploads_per_run"]:
+        if cfg.get("max_uploads_per_run") and n >= cfg["max_uploads_per_run"]:
             break
         r = reviews.get(item["file"], {})
         if r.get("status") == "rejected":
